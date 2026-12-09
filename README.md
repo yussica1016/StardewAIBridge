@@ -1,0 +1,151 @@
+# Stardew AI Bridge · 星露谷 AI 同行
+
+作者：叶枔枖 · **允许个人下载使用，禁止商用、禁止二改再发布**（见 LICENSE）
+
+让你的 AI 进入星露谷物语，和你一起玩。两种身份：
+
+| 身份 | 说明 |
+|---|---|
+| **伙伴**（companion） | 农场里多出一个新角色，代表这个 AI 本人。外观可以借用原版村民，也可以放自己的贴图 |
+| **附身**（possess） | AI 附身一个原版村民：镇上的人看到的是 TA，内心和说话方式是 AI 自己。原版剧情照常进行 |
+
+四种接入方式：
+
+| 接入方式 | 适合 | 需要什么 |
+|---|---|---|
+| **内置 API** | DeepSeek、GPT 等只有 API 的模型 | 在 MOD 配置里填接口地址、密钥、模型和人格 |
+| **AstrBot 插件** | QQ 机器人里的角色 | 装 `astrbot_plugin_stardew_bridge`。**用的是机器人自己的人格和你们的对话**，游戏里的话会写回聊天记录 |
+| **Claude Code** | Claude | 加一个 MCP 服务器 |
+| **Codex** | GPT / Codex | 加一个 MCP 服务器 |
+
+可以同时接入多个 AI。
+
+> 当前版本 **V0.1（未编译测试）**。代码是在没有 .NET 和游戏文件的环境里写的，第一次编译可能需要小修。
+
+---
+
+## 一、安装 MOD
+
+1. 安装 [SMAPI](https://smapi.io/) 4.x 和 .NET 6 SDK。
+2. 编译 `StardewAIBridge/StardewAIBridge.csproj`（`dotnet build`），MOD 会自动复制到游戏的 `Mods` 文件夹。
+3. 启动游戏。SMAPI 窗口会显示「AI 接入已开启」，输入 `aibridge_info` 查看**接入令牌**。
+4. **游戏语言设为中文**（英文字体没有中文字形）；在游戏「选项」里**关闭「窗口不活动时暂停」**，否则你切到别的窗口时，AI 等不到游戏响应。
+
+`Mods/StardewAIBridge/config.json`：
+
+| 字段 | 说明 |
+|---|---|
+| `Port` | 接入端口，默认 8765 |
+| `AllowRemote` | 默认 false 只允许本机。机器人在另一台服务器上时改 true，**只在内网或 Tailscale 里用** |
+| `Token` | 接入令牌，自动生成。不要发给别人 |
+| `OpenChatKey` | 和身边 AI 说话的按键，默认 K |
+| `AllowPossessVillagers` | 是否允许附身村民 |
+| `GiftsPerDay` / `MaxGiftStack` | AI 每天最多送几次礼物、每次几个 |
+| `BuiltinAgents` | 内置 API 的 AI 列表，见下文 |
+
+## 二、怎么玩
+
+- 走到 AI 身边（5 格内）按 **K** 打开聊天窗口，打字回车。窗口打开时游戏时间暂停。
+- AI 会说话（头顶气泡和聊天框里都能看到）、做表情、跟着你走、走到你身边、送你东西。
+- 你睡觉时伙伴会暂时离开地图（防止写进存档），第二天早上回到你身边。
+- SMAPI 命令：`aibridge_list` 查看谁在线，`aibridge_kick <agent_id>` 让某个 AI 离开。
+
+## 三、接入方式
+
+### 1. 内置 API（DeepSeek、GPT 等）
+
+在 `config.json` 的 `BuiltinAgents` 里填：
+
+```json
+{
+  "Enabled": true,
+  "Id": "deepseek",
+  "DisplayName": "小深",
+  "Mode": "companion",
+  "Villager": "",
+  "Appearance": "Abigail",
+  "BaseUrl": "https://api.deepseek.com/v1",
+  "ApiKey": "sk-...",
+  "Model": "deepseek-chat",
+  "Persona": "你是……（写这个 AI 的人格）",
+  "DailyTokenBudget": 60000
+}
+```
+
+读档后它会自动加入。任何兼容 OpenAI `/chat/completions` 的接口都可以。
+
+### 2. AstrBot 插件
+
+1. 把 `adapters/astrbot_plugin_stardew_bridge` 放进 AstrBot 的 `data/plugins/`，重启或在面板里重载。
+2. 插件配置：填 `bridge_url`、`bridge_token`，选身份（伙伴或附身）。
+3. 在**和机器人的私聊**里发 `/星露谷 绑定`。之后它在游戏里用的就是你们私聊的人格、模型和聊天记录。
+4. 进入存档后发 `/星露谷 加入`；`/星露谷 离开` 退出；`/星露谷 状态` 查看。
+
+游戏里的对话会以 `[星露谷 · 日期 时间 · 地点]` 开头写回这段聊天记录（可在配置里关掉），所以回到 QQ 里它也记得。
+
+**机器人在服务器上、游戏在自己电脑上**：MOD 配置 `AllowRemote: true`，两台机器都连上 Tailscale，`bridge_url` 填 `http://<电脑的 Tailscale IP>:8765`。
+
+### 3. Claude Code
+
+需要 Python 3（不用装任何包）。
+
+```bash
+claude mcp add stardew \
+  -e STARDEW_BRIDGE_URL=http://127.0.0.1:8765 \
+  -e STARDEW_BRIDGE_TOKEN=<接入令牌> \
+  -- python /完整路径/adapters/mcp/stardew_mcp.py
+```
+
+然后对 Claude 说：「进星露谷陪我玩，用 companion 身份，一直等我说话，我说再见再退出。」
+
+### 4. Codex
+
+在 `~/.codex/config.toml` 里加：
+
+```toml
+[mcp_servers.stardew]
+command = "python"
+args = ["/完整路径/adapters/mcp/stardew_mcp.py"]
+env = { STARDEW_BRIDGE_URL = "http://127.0.0.1:8765", STARDEW_BRIDGE_TOKEN = "<接入令牌>" }
+tool_timeout_sec = 90
+```
+
+然后对 Codex 说同样的话。
+
+> Claude Code 和 Codex 是「你让它玩它才玩」：它会循环调用 `wait_for_player` 等你说话，会话结束它就离开。
+
+## 四、自定义伙伴外观
+
+在 `Mods/StardewAIBridge/assets/<外观名>/` 放：
+
+- `sprite.png`：行走图，格式和原版村民的 `Characters/xxx.png` 一样（16×32 一格）
+- `portrait.png`：头像，格式和原版 `Portraits/xxx.png` 一样（64×64 一格，可选）
+
+然后把 `appearance` 设成 `<外观名>`（只能用英文、数字、下划线、横线）。
+
+## 五、接入接口（给开发者）
+
+所有请求都是 `POST` + JSON，请求头带 `Authorization: Bearer <令牌>`。
+
+| 接口 | 请求体 | 说明 |
+|---|---|---|
+| `/health` | — | 不需要令牌，检查 MOD 是否在运行 |
+| `/join` | `agent_id, display_name, mode, villager?, appearance?` | 加入，返回玩法说明 `guide` |
+| `/events` | `agent_id, timeout(≤50)` | 长轮询：玩家说话 `player_message`、新的一天 `day_started`、玩家换地图 `player_moved` |
+| `/say` | `agent_id, text` | 说话 |
+| `/act` | `agent_id, action, args` | `follow` `stay` `come_here` `face_player` `emote{name}` `give_item{item,count}` |
+| `/state` | `agent_id?` | 日期、时间、天气、玩家状态和背包、附近的人、AI 自己的位置 |
+| `/agents` | — | 已接入的 AI |
+| `/leave` | `agent_id` | 离开 |
+
+## 六、安全
+
+- 默认只监听本机；令牌校验用固定时间比较。
+- AI 只能做上表里的动作，不能改存档、不能拿走玩家的东西；送礼有每日次数和数量上限。
+- 伙伴角色不会写进存档。
+
+## 已知限制（V0.1）
+
+- 附身村民跟随你时会打乱 TA 当天的日程，第二天恢复。
+- 伙伴角色没有原版对话数据：请用 K 和 TA 说话，**不要拿着物品右键送给伙伴**（原版送礼逻辑可能不认识 TA）。
+- 只支持单人游戏 / 房主。

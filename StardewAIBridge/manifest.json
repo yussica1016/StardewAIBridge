@@ -1,0 +1,10 @@
+{
+  "Name": "Stardew AI Bridge",
+  "Author": "叶枔枖",
+  "Version": "0.1.0",
+  "Description": "让 DeepSeek、GPT、AstrBot 机器人、Claude Code、Codex 等 AI 进入星露谷，附身村民或作为伙伴和你一起玩。",
+  "UniqueID": "YeFamily.StardewAIBridge",
+  "EntryDll": "StardewAIBridge.dll",
+  "MinimumApiVersion": "4.0.0",
+  "UpdateKeys": []
+}

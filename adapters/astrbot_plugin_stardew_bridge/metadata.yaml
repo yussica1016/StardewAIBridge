@@ -1,0 +1,8 @@
+name: astrbot_plugin_stardew_bridge
+display_name: 星露谷同行
+desc: "让你的 AI 以自己的人格和记忆进入星露谷物语，作为伙伴或附身村民和你一起玩；游戏里的对话会写回聊天记录。需配合 Stardew AI Bridge MOD。设计叶枔枖，编写叶克宝。"
+version: "0.1.0"
+author: "叶枔枖 & 叶克宝"
+repo: "https://github.com/yussica1016/StardewAIBridge"
+license: "Proprietary"
+astrbot_version: ">=4.18.2"

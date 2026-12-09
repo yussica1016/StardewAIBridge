@@ -1,0 +1,61 @@
+{
+  "bridge_url": {
+    "type": "string",
+    "description": "游戏接入地址",
+    "hint": "装了 Stardew AI Bridge 的电脑地址。机器人和游戏在同一台电脑填 http://127.0.0.1:8765；不在同一台，需在 MOD 配置里打开 AllowRemote，并填那台电脑的内网或 Tailscale 地址",
+    "default": "http://127.0.0.1:8765"
+  },
+  "bridge_token": {
+    "type": "string",
+    "description": "接入令牌",
+    "hint": "游戏开着时，在 SMAPI 窗口输入 aibridge_info 查看",
+    "default": ""
+  },
+  "mode": {
+    "type": "string",
+    "description": "身份",
+    "hint": "companion：以自己的身份作为伙伴出现；possess：附身一个原版村民",
+    "options": ["companion", "possess"],
+    "default": "companion"
+  },
+  "villager": {
+    "type": "string",
+    "description": "附身的村民",
+    "hint": "possess 模式填村民英文名，如 Sebastian、Shane、Harvey",
+    "default": ""
+  },
+  "appearance": {
+    "type": "string",
+    "description": "伙伴外观",
+    "hint": "companion 模式：借用原版村民外观（英文名），或 MOD 的 assets 文件夹里自定义外观的名字",
+    "default": "Abigail"
+  },
+  "display_name": {
+    "type": "string",
+    "description": "游戏里的名字",
+    "hint": "留空就用当前人格的名字",
+    "default": ""
+  },
+  "agent_id": {
+    "type": "string",
+    "description": "接入编号",
+    "hint": "英文/数字/下划线，多个 AI 同时接入时要各不相同",
+    "default": "astrbot"
+  },
+  "sync_to_conversation": {
+    "type": "bool",
+    "description": "把游戏里的对话写回聊天记录",
+    "hint": "开启后，回到 QQ 里它也记得在星露谷说过的话",
+    "default": true
+  },
+  "max_context_messages": {
+    "type": "int",
+    "description": "带上多少条最近的聊天记录",
+    "default": 30
+  },
+  "auto_join": {
+    "type": "bool",
+    "description": "机器人启动时自动进入游戏",
+    "default": false
+  }
+}
