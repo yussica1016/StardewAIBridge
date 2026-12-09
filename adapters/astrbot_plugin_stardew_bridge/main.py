@@ -168,13 +168,27 @@ class StardewBridge(Star):
     async def _persona(self):
         """返回 (人格名, 人格提示词, 对话)。和机器人在这个会话里平时用的人格一致。"""
         cid, conv = await self._conversation()
-        provider_settings = self.context.get_config(umo=self.umo).get("provider_settings", {})
-        persona_id, persona, _, _ = await self.context.persona_manager.resolve_selected_persona(
-            umo=self.umo,
-            conversation_persona_id=getattr(conv, "persona_id", None),
-            platform_name=self.umo.split(":", 1)[0],
-            provider_settings=provider_settings,
-        )
+        pm = self.context.persona_manager
+        conv_pid = getattr(conv, "persona_id", None)
+        if hasattr(pm, "resolve_selected_persona"):
+            # 新版 AstrBot（会考虑会话里强制指定的人格）
+            provider_settings = self.context.get_config(umo=self.umo).get("provider_settings", {})
+            persona_id, persona, _, _ = await pm.resolve_selected_persona(
+                umo=self.umo,
+                conversation_persona_id=conv_pid,
+                platform_name=self.umo.split(":", 1)[0],
+                provider_settings=provider_settings,
+            )
+        elif conv_pid == "[%None]":
+            # 这段对话设置了「不使用人格」
+            persona_id, persona = None, None
+        elif conv_pid:
+            persona_id = conv_pid
+            persona = next((p for p in getattr(pm, "personas_v3", []) if p.get("name") == conv_pid), None)
+        else:
+            # 旧版 AstrBot（如 4.18）没有 resolve_selected_persona，用默认人格
+            persona = await pm.get_default_persona_v3(self.umo)
+            persona_id = persona.get("name") if isinstance(persona, dict) else None
         prompt = (persona or {}).get("prompt", "") if isinstance(persona, dict) else ""
         return persona_id, prompt, (cid, conv)
 

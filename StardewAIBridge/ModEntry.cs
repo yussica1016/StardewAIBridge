@@ -208,7 +208,7 @@ namespace StardewAIBridge
 
         private void OnButtonsChanged(object? sender, ButtonsChangedEventArgs e)
         {
-            if (chatBar.Active || !Context.IsPlayerFree)
+            if (chatBar.Active || !Context.IsPlayerFree || Game1.ticks - chatBar.ClosedTick < 15)
                 return;
 
             if (config.ChatBarKey.JustPressed() && manager.All().Count > 0)

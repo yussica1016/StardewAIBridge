@@ -17,6 +17,9 @@ namespace StardewAIBridge.UI
 
         public bool Active { get; private set; }
 
+        /// <summary>上次收起的时间（帧）。发送用的那个 Enter 不能马上又把输入框打开。</summary>
+        public int ClosedTick { get; private set; } = -1000;
+
         public ChatBar(Action<string> onSend)
         {
             this.onSend = onSend;
@@ -39,6 +42,7 @@ namespace StardewAIBridge.UI
         public void Close()
         {
             Active = false;
+            ClosedTick = Game1.ticks;
             if (box != null)
             {
                 box.Selected = false;
