@@ -14,14 +14,14 @@
   "mode": {
     "type": "string",
     "description": "身份",
-    "hint": "companion：以自己的身份作为伙伴出现；possess：附身一个原版村民",
-    "options": ["companion", "possess"],
+    "hint": "companion：以机器人自己的人格作为伙伴出现，游戏对话会写回聊天记录；villager：直接成为一个原版村民，用 TA 原版的性格（不套机器人人格，游戏对话单独保存）",
+    "options": ["companion", "villager"],
     "default": "companion"
   },
   "villager": {
     "type": "string",
-    "description": "附身的村民",
-    "hint": "possess 模式填村民英文名，如 Sebastian、Shane、Harvey",
+    "description": "成为的村民",
+    "hint": "villager 模式填村民英文名，如 Sebastian、Shane、Harvey",
     "default": ""
   },
   "appearance": {
@@ -45,7 +45,7 @@
   "sync_to_conversation": {
     "type": "bool",
     "description": "把游戏里的对话写回聊天记录",
-    "hint": "开启后，回到 QQ 里它也记得在星露谷说过的话",
+    "hint": "仅伙伴模式。开启后，回到 QQ 里它也记得在星露谷说过的话",
     "default": true
   },
   "max_context_messages": {

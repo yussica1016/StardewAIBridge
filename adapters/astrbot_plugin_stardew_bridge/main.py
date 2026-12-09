@@ -1,7 +1,9 @@
 """星露谷同行 —— 让 AstrBot 里的角色以自己的身份进入星露谷，和你一起玩。
 
-不是另接一个 API：用的是机器人自己的人格、自己的模型、和你的那段对话。
-游戏里说的话会写回那段对话，回到 QQ 里它也记得在星露谷发生的事。
+不是另接一个 API：
+- 伙伴模式：用机器人自己的人格、自己的模型、和你的那段对话；游戏里说的话会写回那段对话，
+  回到 QQ 里它也记得在星露谷发生的事。
+- 村民模式：机器人直接成为一个原版村民，用 TA 原版的性格；游戏对话单独保存，不混进 QQ 记录。
 
 需要配合游戏 MOD「Stardew AI Bridge」使用。
 作者：叶枔枖 · 保留所有权利，见仓库 LICENSE。
@@ -52,6 +54,7 @@ class StardewBridge(Star):
         self.config = config or {}
         self.data_dir = str(StarTools.get_data_dir(PLUGIN_NAME))
         self.bind_file = os.path.join(self.data_dir, "binding.json")
+        self.villager_history: list = []
         self.umo = self._load_binding()
         self.task: asyncio.Task | None = None
         self.session: aiohttp.ClientSession | None = None
@@ -91,6 +94,27 @@ class StardewBridge(Star):
             except (ValueError, aiohttp.ContentTypeError):
                 return {"ok": False, "error": f"HTTP {resp.status}，返回的不是 JSON"}
 
+    def _is_villager(self) -> bool:
+        return self._cfg("mode", "companion") == "villager"
+
+    def _villager_file(self) -> str:
+        name = re.sub(r"[^A-Za-z0-9_-]", "", str(self._cfg("villager", ""))) or "unknown"
+        return os.path.join(self.data_dir, f"villager_{name}.json")
+
+    def _load_villager_history(self):
+        try:
+            with open(self._villager_file(), encoding="utf-8") as f:
+                data = json.load(f)
+            self.villager_history = data if isinstance(data, list) else []
+        except (OSError, ValueError):
+            self.villager_history = []
+
+    def _save_villager_history(self):
+        os.makedirs(self.data_dir, exist_ok=True)
+        self.villager_history = self.villager_history[-200:]
+        with open(self._villager_file(), "w", encoding="utf-8") as f:
+            json.dump(self.villager_history, f, ensure_ascii=False)
+
     def _agent_id(self) -> str:
         return str(self._cfg("agent_id", "astrbot"))
 
@@ -99,7 +123,11 @@ class StardewBridge(Star):
         return persona_id or "AI"
 
     async def _join(self) -> dict:
-        name = str(self._cfg("display_name", "")) or await self._persona_name()
+        if self._is_villager():
+            self._load_villager_history()
+            name = str(self._cfg("villager", ""))
+        else:
+            name = str(self._cfg("display_name", "")) or await self._persona_name()
         return await self._call("/join", {
             "agent_id": self._agent_id(),
             "display_name": name[:20],
@@ -176,27 +204,38 @@ class StardewBridge(Star):
 
     async def _on_player_message(self, evt: dict):
         try:
-            _, persona_prompt, (cid, conv) = await self._persona()
+            villager_mode = self._is_villager()
             provider_id = await self.context.get_current_chat_provider_id(self.umo)
             state = await self._call("/state", {"agent_id": self._agent_id()})
-            guide = (state.get("you") or {})
-            mode_text = (f"你附身在村民 {guide.get('villager')} 身上：镇上的人看到的是 TA，但内心和说话方式是你自己。"
-                         if guide.get("mode") == "possess" else "你以自己的身份作为伙伴出现在游戏里。")
-
-            system = (
-                (persona_prompt + "\n\n" if persona_prompt else "")
-                + "【现在】你正和对方一起玩星露谷物语。" + mode_text
-                + "这段对话里之前的内容是你们平时的聊天，你都记得。\n"
-                + "【游戏现状】" + json.dumps(state, ensure_ascii=False) + "\n\n"
-                + "不要声称做了游戏里没发生的动作。\n" + FORMAT_HINT
-            )
             prompt = f"[星露谷 · {evt.get('date', '')} {evt.get('time', '')} · {evt.get('location', '')}] {evt.get('text', '')}"
+
+            if villager_mode:
+                villager = str(self._cfg("villager", ""))
+                system = (
+                    f"你就是星露谷物语里鹈鹕镇的村民 {villager} 本人。用 {villager} 原版的性格、经历、人际关系、"
+                    f"喜好和说话习惯生活和说话，记得原版里发生过的事。原版剧情照常进行，你不能改变它。\n"
+                    f"玩家是镇上的农夫，正走到你身边和你说话。\n"
+                    + "【游戏现状】" + json.dumps(state, ensure_ascii=False) + "\n\n"
+                    + "不要声称做了游戏里没发生的动作。\n" + FORMAT_HINT
+                )
+                contexts = self.villager_history[-int(self._cfg("max_context_messages", 30)):]
+                cid = None
+            else:
+                _, persona_prompt, (cid, conv) = await self._persona()
+                system = (
+                    (persona_prompt + "\n\n" if persona_prompt else "")
+                    + "【现在】你正和对方一起玩星露谷物语，你以自己的身份作为伙伴出现在游戏里。"
+                    + "这段对话里之前的内容是你们平时的聊天，你都记得。\n"
+                    + "【游戏现状】" + json.dumps(state, ensure_ascii=False) + "\n\n"
+                    + "不要声称做了游戏里没发生的动作。\n" + FORMAT_HINT
+                )
+                contexts = self._history(conv)
 
             resp = await self.context.llm_generate(
                 chat_provider_id=provider_id,
                 prompt=prompt,
                 system_prompt=system,
-                contexts=self._history(conv),
+                contexts=contexts,
             )
             text = (resp.completion_text or "").strip()
             obj = _extract_json(text) or {}
@@ -210,7 +249,10 @@ class StardewBridge(Star):
             if action in ("follow", "stay", "come_here", "face_player"):
                 await self._call("/act", {"agent_id": self._agent_id(), "action": action, "args": {}})
 
-            if self.config.get("sync_to_conversation", True):
+            if villager_mode:
+                self.villager_history += [{"role": "user", "content": prompt}, {"role": "assistant", "content": say}]
+                self._save_villager_history()
+            elif self.config.get("sync_to_conversation", True):
                 await self.context.conversation_manager.add_message_pair(
                     cid,
                     {"role": "user", "content": prompt},

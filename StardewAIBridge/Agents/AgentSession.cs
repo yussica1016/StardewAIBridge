@@ -11,15 +11,15 @@ namespace StardewAIBridge.Agents
     public sealed class AgentSession
     {
         public const string ModeCompanion = "companion";
-        public const string ModePossess = "possess";
+        public const string ModeVillager = "villager";
 
         public string Id { get; init; } = "";
         public string DisplayName { get; set; } = "";
 
-        /// <summary>companion 或 possess。</summary>
+        /// <summary>companion 或 villager。</summary>
         public string Mode { get; init; } = ModeCompanion;
 
-        /// <summary>possess 模式下附身的村民英文名。</summary>
+        /// <summary>villager 模式下成为的村民英文名。</summary>
         public string Villager { get; init; } = "";
 
         /// <summary>companion 模式下的外观。</summary>
@@ -28,7 +28,7 @@ namespace StardewAIBridge.Agents
         /// <summary>由 MOD 内置 API 驱动（不需要外部程序）。</summary>
         public bool IsBuiltin { get; init; }
 
-        /// <summary>游戏里对应的角色（伙伴或被附身的村民）。只在主线程访问。</summary>
+        /// <summary>游戏里对应的角色（伙伴，或 AI 成为的那个村民）。只在主线程访问。</summary>
         public NPC? Npc { get; set; }
 
         public bool Following { get; set; }

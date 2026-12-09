@@ -7,14 +7,14 @@
 | 身份 | 说明 |
 |---|---|
 | **伙伴**（companion） | 农场里多出一个新角色，代表这个 AI 本人。外观可以借用原版村民，也可以放自己的贴图 |
-| **附身**（possess） | AI 附身一个原版村民：镇上的人看到的是 TA，内心和说话方式是 AI 自己。原版剧情照常进行 |
+| **村民**（villager） | AI 直接成为一个原版村民，用 TA 原版的性格、经历和说话方式。原版剧情照常进行 |
 
 四种接入方式：
 
 | 接入方式 | 适合 | 需要什么 |
 |---|---|---|
 | **内置 API** | DeepSeek、GPT 等只有 API 的模型 | 在 MOD 配置里填接口地址、密钥、模型和人格 |
-| **AstrBot 插件** | QQ 机器人里的角色 | 装 `astrbot_plugin_stardew_bridge`。**用的是机器人自己的人格和你们的对话**，游戏里的话会写回聊天记录 |
+| **AstrBot 插件** | QQ 机器人里的角色 | 装 `astrbot_plugin_stardew_bridge`。伙伴模式**用的是机器人自己的人格和你们的对话**，游戏里的话会写回聊天记录 |
 | **Claude Code** | Claude | 加一个 MCP 服务器 |
 | **Codex** | GPT / Codex | 加一个 MCP 服务器 |
 
@@ -39,7 +39,7 @@
 | `AllowRemote` | 默认 false 只允许本机。机器人在另一台服务器上时改 true，**只在内网或 Tailscale 里用** |
 | `Token` | 接入令牌，自动生成。不要发给别人 |
 | `OpenChatKey` | 和身边 AI 说话的按键，默认 K |
-| `AllowPossessVillagers` | 是否允许附身村民 |
+| `AllowVillagerMode` | 是否允许 AI 成为原版村民 |
 | `GiftsPerDay` / `MaxGiftStack` | AI 每天最多送几次礼物、每次几个 |
 | `BuiltinAgents` | 内置 API 的 AI 列表，见下文 |
 
@@ -67,7 +67,7 @@
   "BaseUrl": "https://api.deepseek.com/v1",
   "ApiKey": "sk-...",
   "Model": "deepseek-chat",
-  "Persona": "你是……（写这个 AI 的人格）",
+  "Persona": "你是……（写这个 AI 的人格；villager 模式可留空，直接用村民原版性格）",
   "DailyTokenBudget": 60000
 }
 ```
@@ -77,11 +77,13 @@
 ### 2. AstrBot 插件
 
 1. 把 `adapters/astrbot_plugin_stardew_bridge` 放进 AstrBot 的 `data/plugins/`，重启或在面板里重载。
-2. 插件配置：填 `bridge_url`、`bridge_token`，选身份（伙伴或附身）。
+2. 插件配置：填 `bridge_url`、`bridge_token`，选身份（伙伴或村民）。
 3. 在**和机器人的私聊**里发 `/星露谷 绑定`。之后它在游戏里用的就是你们私聊的人格、模型和聊天记录。
 4. 进入存档后发 `/星露谷 加入`；`/星露谷 离开` 退出；`/星露谷 状态` 查看。
 
-游戏里的对话会以 `[星露谷 · 日期 时间 · 地点]` 开头写回这段聊天记录（可在配置里关掉），所以回到 QQ 里它也记得。
+伙伴模式：游戏里的对话会以 `[星露谷 · 日期 时间 · 地点]` 开头写回这段聊天记录（可在配置里关掉），所以回到 QQ 里它也记得。
+
+村民模式：机器人直接成为那个村民，用村民原版的性格，不套机器人人格；游戏对话单独保存在插件数据里，不混进 QQ 聊天记录。
 
 **机器人在服务器上、游戏在自己电脑上**：MOD 配置 `AllowRemote: true`，两台机器都连上 Tailscale，`bridge_url` 填 `http://<电脑的 Tailscale IP>:8765`。
 
@@ -130,7 +132,7 @@ tool_timeout_sec = 90
 | 接口 | 请求体 | 说明 |
 |---|---|---|
 | `/health` | — | 不需要令牌，检查 MOD 是否在运行 |
-| `/join` | `agent_id, display_name, mode, villager?, appearance?` | 加入，返回玩法说明 `guide` |
+| `/join` | `agent_id, display_name, mode(companion/villager), villager?, appearance?` | 加入，返回玩法说明 `guide` |
 | `/events` | `agent_id, timeout(≤50)` | 长轮询：玩家说话 `player_message`、新的一天 `day_started`、玩家换地图 `player_moved` |
 | `/say` | `agent_id, text` | 说话 |
 | `/act` | `agent_id, action, args` | `follow` `stay` `come_here` `face_player` `emote{name}` `give_item{item,count}` |
@@ -146,6 +148,6 @@ tool_timeout_sec = 90
 
 ## 已知限制（V0.1）
 
-- 附身村民跟随你时会打乱 TA 当天的日程，第二天恢复。
+- 村民模式下让村民跟着你，会打乱 TA 当天的日程，第二天恢复。
 - 伙伴角色没有原版对话数据：请用 K 和 TA 说话，**不要拿着物品右键送给伙伴**（原版送礼逻辑可能不认识 TA）。
 - 只支持单人游戏 / 房主。

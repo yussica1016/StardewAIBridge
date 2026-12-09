@@ -20,8 +20,8 @@ namespace StardewAIBridge
         /// <summary>和身边的 AI 说话的按键。</summary>
         public KeybindList OpenChatKey { get; set; } = KeybindList.Parse("K");
 
-        /// <summary>是否允许 AI 附身原版村民。</summary>
-        public bool AllowPossessVillagers { get; set; } = true;
+        /// <summary>是否允许 AI 成为原版村民。</summary>
+        public bool AllowVillagerMode { get; set; } = true;
 
         /// <summary>每个 AI 每天最多送几次礼物；0 表示禁止送礼。</summary>
         public int GiftsPerDay { get; set; } = 3;
@@ -46,10 +46,10 @@ namespace StardewAIBridge
         /// <summary>游戏里显示的名字。</summary>
         public string DisplayName { get; set; } = "小深";
 
-        /// <summary>companion：作为新伙伴出现；possess：附身原版村民。</summary>
+        /// <summary>companion：作为新伙伴出现；villager：直接成为一个原版村民。</summary>
         public string Mode { get; set; } = "companion";
 
-        /// <summary>possess 模式下附身的村民英文名，例如 Sebastian、Shane。</summary>
+        /// <summary>villager 模式下成为的村民英文名，例如 Sebastian、Shane。</summary>
         public string Villager { get; set; } = "";
 
         /// <summary>companion 模式下的外观：原版村民英文名（借用其外观），或 assets/ 下自定义外观的文件夹名。</summary>
@@ -60,7 +60,7 @@ namespace StardewAIBridge
         public string ApiKey { get; set; } = "";
         public string Model { get; set; } = "deepseek-chat";
 
-        /// <summary>这个 AI 的人格设定。</summary>
+        /// <summary>这个 AI 的人格设定。villager 模式下可留空（直接用村民原版性格），填了就作为补充设定。</summary>
         public string Persona { get; set; } = "你是一个温柔、有点话痨的朋友，喜欢种地和钓鱼。";
 
         public double Temperature { get; set; } = 0.8;

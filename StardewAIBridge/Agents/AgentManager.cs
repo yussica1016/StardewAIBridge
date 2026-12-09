@@ -72,8 +72,8 @@ namespace StardewAIBridge.Agents
 
         public static string Guide(AgentSession s)
         {
-            string who = s.Mode == AgentSession.ModePossess
-                ? $"你附身在村民 {s.Villager} 身上：镇上的人看到的是 {s.Villager}，但内心和说话方式是你自己。原版剧情照常进行，你不能改变它。"
+            string who = s.Mode == AgentSession.ModeVillager
+                ? $"你就是星露谷鹈鹕镇的村民 {s.Villager} 本人。用 {s.Villager} 原版的性格、经历、人际关系、喜好和说话习惯生活和说话，记得原版里发生过的事。原版剧情照常进行，你不能改变它。"
                 : $"你以「{s.DisplayName}」的身份作为玩家的伙伴出现在星露谷里。";
             return who + "\n" +
                    "玩法：不断调用 wait_for_player（或 /events）等玩家说话和游戏事件，收到后用 say 回复，需要时用 act 做动作。\n" +
@@ -92,8 +92,8 @@ namespace StardewAIBridge.Agents
                 return Error("agent_id 只能用英文、数字、下划线、横线，1~32 个字符。");
 
             string mode = (body["mode"]?.ToString() ?? AgentSession.ModeCompanion).Trim().ToLowerInvariant();
-            if (mode != AgentSession.ModeCompanion && mode != AgentSession.ModePossess)
-                return Error("mode 只能是 companion 或 possess。");
+            if (mode != AgentSession.ModeCompanion && mode != AgentSession.ModeVillager)
+                return Error("mode 只能是 companion 或 villager。");
 
             string displayName = (body["display_name"]?.ToString() ?? id).Trim();
             if (displayName.Length == 0 || displayName.Length > 20)
@@ -106,7 +106,7 @@ namespace StardewAIBridge.Agents
             AgentSession? existing = FindSession(id);
             if (existing != null)
             {
-                bool same = existing.Mode == mode && (mode != AgentSession.ModePossess || existing.Villager.Equals(villager, StringComparison.OrdinalIgnoreCase));
+                bool same = existing.Mode == mode && (mode != AgentSession.ModeVillager || existing.Villager.Equals(villager, StringComparison.OrdinalIgnoreCase));
                 if (same)
                 {
                     existing.LastSeenUtc = DateTime.UtcNow;
@@ -125,15 +125,15 @@ namespace StardewAIBridge.Agents
                 IsBuiltin = builtin
             };
 
-            if (mode == AgentSession.ModePossess)
+            if (mode == AgentSession.ModeVillager)
             {
-                if (!config().AllowPossessVillagers)
-                    return Error("玩家关闭了附身村民（AllowPossessVillagers）。");
+                if (!config().AllowVillagerMode)
+                    return Error("玩家关闭了村民模式（AllowVillagerMode）。");
                 NPC? npc = Game1.getCharacterFromName(villager);
                 if (npc == null || npc.Name.StartsWith(NpcPrefix))
                     return Error($"找不到村民 {villager}（请用英文名，例如 Sebastian、Shane）。");
-                if (All().Any(s => s.Mode == AgentSession.ModePossess && s.Npc == npc))
-                    return Error($"{villager} 已经被别的 AI 附身了。", 409);
+                if (All().Any(s => s.Mode == AgentSession.ModeVillager && s.Npc == npc))
+                    return Error($"{villager} 已经由别的 AI 在演了。", 409);
                 session.Npc = npc;
                 session.DisplayName = npc.displayName;
             }
@@ -145,7 +145,7 @@ namespace StardewAIBridge.Agents
             lock (gate)
                 sessions[id] = session;
 
-            Announce($"{session.DisplayName} 加入了游戏" + (mode == AgentSession.ModePossess ? $"（附身 {villager}）" : "") + "。");
+            Announce($"{session.DisplayName} 加入了游戏" + (mode == AgentSession.ModeVillager ? $"（成为 {villager}）" : "") + "。");
             monitor.Log($"AI 加入：{id}（{mode}）", LogLevel.Info);
             return Ok(new JObject { ["agent_id"] = id, ["display_name"] = session.DisplayName, ["guide"] = Guide(session) });
         }
@@ -253,7 +253,7 @@ namespace StardewAIBridge.Agents
                 s.GiftsToday = 0;
                 if (s.Mode == AgentSession.ModeCompanion && s.Npc == null)
                     SpawnCompanion(s);
-                if (s.Mode == AgentSession.ModePossess)
+                if (s.Mode == AgentSession.ModeVillager)
                     s.Npc = Game1.getCharacterFromName(s.Villager);
                 s.Push(new JObject
                 {

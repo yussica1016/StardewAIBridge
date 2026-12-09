@@ -81,8 +81,9 @@ namespace StardewAIBridge.Agents
             var messages = new List<(string, string)>
             {
                 ("system",
-                    a.Persona + "\n\n" +
-                    AgentManager.Guide(s) + "\n\n" +
+                    (s.Mode == AgentSession.ModeVillager
+                        ? AgentManager.Guide(s) + (string.IsNullOrWhiteSpace(a.Persona) ? "" : "\n补充设定：" + a.Persona)
+                        : a.Persona + "\n\n" + AgentManager.Guide(s)) + "\n\n" +
                     "【此刻】" + StateReader.Describe(s) + "\n\n" +
                     "【回复格式】只输出一个 JSON 对象：{\"say\": \"你说的话\", \"emote\": \"happy|love|sad|angry|question|exclamation|sleep|music|blush|no 或留空\", \"action\": \"follow|stay|come_here|none\"}")
             };

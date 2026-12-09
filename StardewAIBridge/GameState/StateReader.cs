@@ -91,7 +91,7 @@ namespace StardewAIBridge.GameState
                 {
                     ["display_name"] = agent.DisplayName,
                     ["mode"] = agent.Mode,
-                    ["villager"] = agent.Mode == AgentSession.ModePossess ? agent.Villager : null,
+                    ["villager"] = agent.Mode == AgentSession.ModeVillager ? agent.Villager : null,
                     ["location"] = n?.currentLocation?.DisplayName,
                     ["same_place_as_player"] = n?.currentLocation == p.currentLocation,
                     ["distance_to_player"] = n?.currentLocation == p.currentLocation ? (JToken)Math.Round(Vector2.Distance(n!.Tile, p.Tile), 1) : JValue.CreateNull(),
