@@ -14,7 +14,7 @@
   "mode": {
     "type": "string",
     "description": "身份",
-    "hint": "companion：以机器人自己的人格作为伙伴出现，游戏对话会写回聊天记录；villager：直接成为一个原版村民，用 TA 原版的性格（不套机器人人格，游戏对话单独保存）",
+    "hint": "companion：以自己的样子作为伙伴出现；villager：成为一个原版村民（住那里、过那个角色的生活），人格和记忆还是机器人自己的",
     "options": ["companion", "villager"],
     "default": "companion"
   },
@@ -45,7 +45,7 @@
   "sync_to_conversation": {
     "type": "bool",
     "description": "把游戏里的对话写回聊天记录",
-    "hint": "仅伙伴模式。开启后，回到 QQ 里它也记得在星露谷说过的话",
+    "hint": "开启后，回到 QQ 里它也记得在星露谷说过的话",
     "default": true
   },
   "max_context_messages": {

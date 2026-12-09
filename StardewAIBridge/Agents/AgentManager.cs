@@ -73,7 +73,7 @@ namespace StardewAIBridge.Agents
         public static string Guide(AgentSession s)
         {
             string who = s.Mode == AgentSession.ModeVillager
-                ? $"你就是星露谷鹈鹕镇的村民 {s.Villager} 本人。用 {s.Villager} 原版的性格、经历、人际关系、喜好和说话习惯生活和说话，记得原版里发生过的事。原版剧情照常进行，你不能改变它。"
+                ? $"你在游戏里成为了村民 {s.Villager}：住在 {s.Villager} 的家，过 {s.Villager} 的生活，镇上的人都把你当成 {s.Villager}，原版剧情照常进行，你不能改变它。如果你有自己的人格设定和记忆，就以你自己的人格和记忆为准；没有的话，就用 {s.Villager} 原版的性格、经历和说话习惯。"
                 : $"你以「{s.DisplayName}」的身份作为玩家的伙伴出现在星露谷里。";
             return who + "\n" +
                    "玩法：不断调用 wait_for_player（或 /events）等玩家说话和游戏事件，收到后用 say 回复，需要时用 act 做动作。\n" +

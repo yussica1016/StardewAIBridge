@@ -23,7 +23,7 @@ state = {"agent_id": os.environ.get("STARDEW_AGENT_ID", "")}
 
 INSTRUCTIONS = (
     "这些工具让你进入玩家正在玩的星露谷物语，和 TA 一起玩。\n"
-    "1. 先 join_game：mode=companion 以你自己的身份作为伙伴出现；mode=villager 直接成为一个原版村民（villager 填英文名），用 TA 原版的性格、经历和说话方式。\n"
+    "1. 先 join_game：mode=companion 以你自己的身份作为伙伴出现；mode=villager 成为一个原版村民（villager 填英文名）：住在那里、过那个角色的生活，但你还是你自己。\n"
     "2. 然后循环：wait_for_player 等玩家说话或游戏事件 → 用 say 回复、用 act 做动作 → 再 wait_for_player。\n"
     "   wait_for_player 返回空列表只表示这段时间没事发生，继续等就好。玩家让你停下或说再见时，调用 leave_game 再结束。\n"
     "3. 说话口语、简短，像真的在旁边一起玩；不要声称做了游戏里没发生的动作。"
@@ -32,7 +32,7 @@ INSTRUCTIONS = (
 TOOLS = [
     {
         "name": "join_game",
-        "description": "加入玩家的星露谷游戏。mode=companion：以你自己的身份作为伙伴出现（appearance 可借用原版村民外观，如 Abigail）；mode=villager：直接成为一个原版村民（villager 填英文名，如 Sebastian），完全按 TA 原版的性格说话。",
+        "description": "加入玩家的星露谷游戏。mode=companion：以你自己的身份作为伙伴出现（appearance 可借用原版村民外观，如 Abigail）；mode=villager：成为一个原版村民（villager 填英文名，如 Sebastian），过那个角色的生活，人格还是你自己的。",
         "inputSchema": {
             "type": "object",
             "properties": {
