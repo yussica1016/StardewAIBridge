@@ -195,7 +195,21 @@ namespace StardewAIBridge
         private void OnButtonPressed(object? sender, ButtonPressedEventArgs e)
         {
             if (!chatBar.Active)
+            {
+                // 右键（使用键）点伙伴：打开聊天窗口，不走原版的对话 / 送礼逻辑（伙伴没有原版数据，原版逻辑可能出错）
+                if (Context.IsPlayerFree && e.Button.IsActionButton()
+                    && Game1.currentLocation?.isCharacterAtTile(e.Cursor.GrabTile) is NPC npc
+                    && npc.Name.StartsWith(AgentManager.NpcPrefix))
+                {
+                    AgentSession? owner = manager.All().FirstOrDefault(a => a.Npc == npc);
+                    if (owner != null)
+                    {
+                        Helper.Input.Suppress(e.Button);
+                        OpenChat(owner);
+                    }
+                }
                 return;
+            }
             if (e.Button == SButton.Escape)
             {
                 chatBar.Close();
@@ -224,9 +238,15 @@ namespace StardewAIBridge
             if (s == null)
                 return; // 身边没有 AI，不拦截按键
             Helper.Input.SuppressActiveKeybinds(config.OpenChatKey);
+            OpenChat(s);
+        }
 
+        private void OpenChat(AgentSession s)
+        {
+            // 别的 AI 说的话在 Log 里记为环境消息（「（xx说）…」），聊天窗口里不显示成玩家的话
+            var history = s.Log.Where(l => !(l.fromPlayer && l.text.StartsWith("（") && l.text.Contains("说）"))).ToList();
             ChatMenu? menu = null;
-            menu = new ChatMenu(s.Id, s.Npc!, s.DisplayName, Game1.player.Name, s.Log.ToList(), "neutral", text =>
+            menu = new ChatMenu(s.Id, s.Npc!, s.DisplayName, Game1.player.Name, history, "neutral", text =>
             {
                 manager.PlayerSend(s, text);
                 if (!s.IsOnline)

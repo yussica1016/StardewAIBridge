@@ -304,11 +304,18 @@ namespace StardewAIBridge.Agents
             ourControllers.Clear();
         }
 
+        /// <summary>
+        /// 能不能跟到玩家现在的地方。过场动画和节日用的是临时地图（村民也是临时演员），
+        /// 把角色放进去会弄乱剧情，所以不跟。
+        /// </summary>
+        public static bool CanFollowHere()
+            => Game1.currentLocation != null && !Game1.eventUp && !Game1.isFestival();
+
         public void OnPlayerWarped(GameLocation newLocation)
         {
             foreach (AgentSession s in All())
             {
-                if (s.Following && s.Npc != null)
+                if (s.Following && s.Npc != null && CanFollowHere())
                     WarpNear(s, newLocation);
                 s.Push(new JObject { ["type"] = "player_moved", ["location"] = newLocation.DisplayName, ["time"] = StateReader.FormatTime(Game1.timeOfDay) });
             }
@@ -332,7 +339,7 @@ namespace StardewAIBridge.Agents
                     WorkTick(s);
                     continue;
                 }
-                if (!s.Following)
+                if (!s.Following || !CanFollowHere())
                     continue;
                 if (npc.currentLocation != loc)
                 {

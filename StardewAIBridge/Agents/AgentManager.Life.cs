@@ -91,7 +91,7 @@ namespace StardewAIBridge.Agents
         /// </summary>
         public void Observe(string text, bool important = false)
         {
-            if (!Context.IsWorldReady)
+            if (!Context.IsWorldReady || Game1.eventUp)
                 return;
             ModConfig cfg = config();
             if (!cfg.ProactiveTalk)
