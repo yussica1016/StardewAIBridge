@@ -21,13 +21,17 @@ namespace StardewAIBridge.Agents
         private readonly Dictionary<string, (int day, int tokens)> usage = new();
         private readonly HashSet<string> busy = new();
 
+        /// <summary>正在想上一句时玩家又说话了：想完再回，不能把玩家的话丢掉。</summary>
+        private readonly HashSet<string> pendingPlayer = new();
+
         public BuiltinDriver(AgentManager manager, IMonitor monitor, Func<ModConfig> config, ConcurrentQueue<Action> mainThread)
         {
             this.manager = manager;
             this.monitor = monitor;
             this.config = config;
             this.mainThread = mainThread;
-            manager.OnBuiltinMessage = OnPlayerMessage;
+            manager.OnBuiltinMessage = (s, _) => Respond(s, null);
+            manager.OnBuiltinEvent = OnEvent;
         }
 
         private BuiltinAgentConfig? ConfigFor(string id)
@@ -59,7 +63,24 @@ namespace StardewAIBridge.Agents
 
         private int TodayOrdinal() => Game1.year * 112 + Game1.dayOfMonth + Game1.seasonIndex * 28;
 
-        private void OnPlayerMessage(AgentSession s, string text)
+        /// <summary>游戏里发生了事 / 别的 AI 说话 / 活干完了：可以说，也可以不说。</summary>
+        private void OnEvent(AgentSession s, JObject evt)
+        {
+            string type = evt["type"]?.ToString() ?? "";
+            string desc = type switch
+            {
+                "agent_message" => $"旁边的 {evt["from"]} 说：「{evt["text"]}」",
+                "work_done" => $"你刚帮玩家{evt["work"]}，处理了 {evt["count"]} 块地，活干完了。",
+                _ => $"游戏里：{evt["text"]}"
+            };
+            Respond(s, $"（{desc}想说就说一句，不想说就让 say 为空。）");
+        }
+
+        /// <summary>
+        /// 调接口让内置 AI 回应。eventText 为 null 表示回应玩家刚说的话（已在 Log 里）；
+        /// 否则是一件可以选择不回应的事。
+        /// </summary>
+        private void Respond(AgentSession s, string? eventText)
         {
             BuiltinAgentConfig? a = ConfigFor(s.Id);
             if (a == null)
@@ -76,7 +97,11 @@ namespace StardewAIBridge.Agents
                 return;
             }
             if (!busy.Add(s.Id))
-                return;
+            {
+                if (eventText == null)
+                    pendingPlayer.Add(s.Id); // 玩家的话排队，想完上一句再回
+                return; // 事件就不叠加了
+            }
 
             string? persona = string.IsNullOrWhiteSpace(a.PromptFile)
                 ? a.Persona
@@ -90,11 +115,13 @@ namespace StardewAIBridge.Agents
                     "【玩法】\n" + manager.Guide(s) + "\n\n" +
                     (profile == null ? "" : "【角色资料】\n" + profile + "\n\n") +
                     "【此刻】" + StateReader.Describe(s) + "\n\n" +
-                    "【回复格式】只输出一个 JSON 对象：{\"say\": \"你说的话\", \"emote\": \"happy|love|sad|angry|question|exclamation|sleep|music|blush|no 或留空\", \"action\": \"follow|stay|come_here|none\"}")
+                    "【回复格式】只输出一个 JSON 对象：{\"say\": \"你说的话（可以为空）\", \"emote\": \"happy|love|sad|angry|question|exclamation|sleep|music|blush|no 或留空\", \"action\": \"follow|stay|come_here|water|harvest|none\"}")
             };
             // 最后一条是玩家刚说的话，已经在 Log 里
             foreach (var (fromPlayer, t) in s.Log.Skip(Math.Max(0, s.Log.Count - 30)))
                 messages.Add((fromPlayer ? "user" : "assistant", t));
+            if (eventText != null)
+                messages.Add(("user", eventText));
 
             client.CompleteAsync(a.BaseUrl, a.ApiKey, a.Model, messages, a.Temperature, a.MaxReplyTokens, 60)
                 .ContinueWith(t => mainThread.Enqueue(() =>
@@ -102,6 +129,8 @@ namespace StardewAIBridge.Agents
                     busy.Remove(s.Id);
                     if (manager.FindSession(s.Id) != s)
                         return;
+                    if (pendingPlayer.Remove(s.Id))
+                        mainThread.Enqueue(() => Respond(s, null));
                     if (t.IsFaulted)
                     {
                         monitor.Log($"内置 AI {s.Id} 请求失败：{t.Exception?.GetBaseException().Message}", LogLevel.Warn);
@@ -114,15 +143,20 @@ namespace StardewAIBridge.Agents
                     usage[s.Id] = (cur.Item1, cur.Item2 + t.Result.TotalTokens);
 
                     JObject? json = JsonExtract.TryParseObject(t.Result.Content);
-                    string say = json?["say"]?.ToString() ?? t.Result.Content.Trim();
-                    if (string.IsNullOrWhiteSpace(say)) say = "……";
-                    manager.Say(s.Id, say);
+                    string say = json != null ? json["say"]?.ToString() ?? "" : t.Result.Content.Trim();
+                    if (string.IsNullOrWhiteSpace(say))
+                    {
+                        if (eventText == null)
+                            say = "……"; // 玩家跟它说话，总要有点反应
+                    }
+                    if (!string.IsNullOrWhiteSpace(say))
+                        manager.Say(s.Id, say);
 
                     string emote = json?["emote"]?.ToString() ?? "";
                     if (emote.Length > 0)
                         manager.Act(s.Id, "emote", new JObject { ["name"] = emote });
                     string action = json?["action"]?.ToString() ?? "none";
-                    if (action is "follow" or "stay" or "come_here")
+                    if (action is "follow" or "stay" or "come_here" or "water" or "harvest")
                         manager.Act(s.Id, action, new JObject());
                 }));
         }

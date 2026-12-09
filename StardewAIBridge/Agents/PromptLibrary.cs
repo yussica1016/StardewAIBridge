@@ -23,10 +23,14 @@ namespace StardewAIBridge.Agents
 
         /// <summary>动作说明是技术约定，总会附在提示词后面，玩家不用自己写。</summary>
         public const string ActionsHelp =
-            "【能做的事】不断调用 wait_for_player（或 /events）等玩家说话和游戏事件，收到后用 say 回复，需要时用 act 做动作。\n" +
+            "【能做的事】不断调用 wait_for_player（或 /events）等事件，收到后用 say 说话、用 act 做动作。\n" +
+            "事件：player_message（玩家对你说话，一定要回）、observation（你看到游戏里发生的事，比如玩家钓到鱼、下矿、天黑、体力低、很久没说话）、" +
+            "agent_message（旁边别的 AI 在说话）、work_done（你的活干完了）、day_started、player_moved。" +
+            "除了 player_message，其他事件都可以选择不说话；想说就像朋友一样自然地说一句，不要每件事都评论。\n" +
             "动作：follow（跟着玩家）、stay（待在原地）、come_here（走到玩家身边）、face_player（看向玩家）、" +
-            "emote（happy/love/sad/angry/question/exclamation/sleep/music/blush/no）、give_item（送玩家物品，每天次数有限）。\n" +
-            "不要声称做了游戏里没有发生的动作。不写色情内容。";
+            "emote（happy/love/sad/angry/question/exclamation/sleep/music/blush/no）、give_item（送玩家物品，每天次数有限）、" +
+            "go_to（走到附近某个村民身边，args.name；到了用 say 打招呼）、water（给这张地图上的作物浇水）、harvest（收成熟的作物，进玩家背包）、stop_work。\n" +
+            "附近有怪时你会自动战斗，不用自己操作。不要声称做了游戏里没有发生的动作。不写色情内容。";
 
         private const string FallbackCompanion =
             "你以「{name}」的身份作为玩家的伙伴出现在星露谷里，和玩家一起种地、钓鱼、逛镇子。\n" +

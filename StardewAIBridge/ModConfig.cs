@@ -20,6 +20,33 @@ namespace StardewAIBridge
         /// <summary>和身边的 AI 说话的按键。</summary>
         public KeybindList OpenChatKey { get; set; } = KeybindList.Parse("K");
 
+        /// <summary>边玩边聊：按这个键在屏幕下方打字，Enter 发送，游戏不暂停。说给身边所有 AI 听。</summary>
+        public KeybindList ChatBarKey { get; set; } = KeybindList.Parse("Enter");
+
+        /// <summary>AI 会根据游戏里发生的事主动说话（钓到鱼、下矿、天黑、体力低……）。</summary>
+        public bool ProactiveTalk { get; set; } = true;
+
+        /// <summary>同一个 AI 两次「主动说话机会」之间至少隔多少秒（现实时间），防止刷屏和烧 token。</summary>
+        public int ProactiveMinSeconds { get; set; } = 90;
+
+        /// <summary>玩家多少秒（现实时间）没说话，就提醒身边的 AI 可以主动搭话；0 表示关闭。</summary>
+        public int QuietSeconds { get; set; } = 300;
+
+        /// <summary>玩家说一句话之后，AI 之间最多连续互相接几句（防止两个 AI 一直聊下去）。</summary>
+        public int AiChatChainLimit { get; set; } = 4;
+
+        /// <summary>允许 AI 帮忙干活（浇水、收菜）。</summary>
+        public bool AllowWork { get; set; } = true;
+
+        /// <summary>一次干活最多处理多少块地。</summary>
+        public int MaxWorkTiles { get; set; } = 60;
+
+        /// <summary>AI 身边有怪时自动打（LLM 来回太慢，所以由 MOD 自动做）。</summary>
+        public bool AutoCombat { get; set; } = true;
+
+        /// <summary>AI 每下的基础伤害（矿井越深越高）。</summary>
+        public int CombatDamage { get; set; } = 8;
+
         /// <summary>是否允许 AI 成为原版村民。</summary>
         public bool AllowVillagerMode { get; set; } = true;
 

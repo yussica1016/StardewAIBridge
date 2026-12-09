@@ -38,15 +38,32 @@
 | `Port` | 接入端口，默认 8765 |
 | `AllowRemote` | 默认 false 只允许本机。机器人在另一台服务器上时改 true，**只在内网或 Tailscale 里用** |
 | `Token` | 接入令牌，自动生成。不要发给别人 |
-| `OpenChatKey` | 和身边 AI 说话的按键，默认 K |
+| `ChatBarKey` | 边玩边聊的输入框，默认 Enter |
+| `OpenChatKey` | 和某个 AI 认真长聊的窗口，默认 K |
+| `ProactiveTalk` / `ProactiveMinSeconds` | AI 是否主动说话、同一个 AI 两次主动说话至少隔几秒（默认 90） |
+| `QuietSeconds` | 你多少秒没说话就提醒 AI 可以搭话（默认 300，0 关闭） |
+| `AiChatChainLimit` | 你说一句后，AI 之间最多连续接几句（默认 4） |
+| `AllowWork` / `MaxWorkTiles` | 是否允许 AI 干活、一次最多几块地 |
+| `AutoCombat` / `CombatDamage` | 自动打怪、基础伤害 |
 | `AllowVillagerMode` | 是否允许 AI 成为原版村民 |
 | `GiftsPerDay` / `MaxGiftStack` | AI 每天最多送几次礼物、每次几个 |
 | `BuiltinAgents` | 内置 API 的 AI 列表，见下文 |
 
 ## 二、怎么玩
 
-- 走到 AI 身边（5 格内）按 **K** 打开聊天窗口，打字回车。窗口打开时游戏时间暂停。
-- AI 会说话（头顶气泡和聊天框里都能看到）、做表情、跟着你走、走到你身边、送你东西。
+**聊天是核心，AI 不只是跟着你走：**
+
+- **边玩边聊**：按 **Enter**，屏幕下方出现输入框，打字后 Enter 发送，**游戏不暂停**。身边所有 AI 都听得到；身边没有 AI 时，就像给它们发消息。
+- **认真长聊**：走到某个 AI 身边按 **K**，打开聊天窗口（窗口打开时游戏暂停）。
+- **它会主动说话**：你钓到鱼、下到新的矿层、天黑了、体力快没了、你们很久没说话……AI 会看到，自己决定要不要说一句。频率有上限，不会刷屏。
+- **几个 AI 会互相聊**：同一张地图上，一个 AI 说话，别的 AI 也听得到，可以接话。你说一句话之后 AI 之间最多连续接几句（可设置），防止它们一直聊下去。
+- **和村民打招呼**：AI 可以走到附近的村民身边说两句。
+
+**也能一起干活：**
+
+- 跟着你、待在原地、走到你身边、做表情、送你东西（每天次数有限）。
+- **浇水、收菜**：AI 走到每块地去做，收的菜进你的背包。下雨天外面不用浇。
+- **自动打怪**：身边有怪就打（这个由 MOD 自动做，因为等 AI 想好就来不及了）。
 - 你睡觉时伙伴会暂时离开地图（防止写进存档），第二天早上回到你身边。
 - SMAPI 命令：`aibridge_list` 查看谁在线，`aibridge_kick <agent_id>` 让某个 AI 离开。
 
@@ -136,16 +153,39 @@ tool_timeout_sec = 90
 
 然后对 Codex 说同样的话。
 
+### 5. 反重力（Antigravity）等其他支持 MCP 的客户端
+
+在客户端的 MCP 配置里加一个 stdio 服务器（大多数客户端用这个 JSON 格式）：
+
+```json
+{
+  "mcpServers": {
+    "stardew": {
+      "command": "python",
+      "args": ["/完整路径/adapters/mcp/stardew_mcp.py"],
+      "env": {
+        "STARDEW_BRIDGE_URL": "http://127.0.0.1:8765",
+        "STARDEW_BRIDGE_TOKEN": "<接入令牌>"
+      }
+    }
+  }
+}
+```
+
 > Claude Code 和 Codex 是「你让它玩它才玩」：它会循环调用 `wait_for_player` 等你说话，会话结束它就离开。
 
-## 五、自定义伙伴外观
+## 五、给 AI 一个自己的小人（自己上传贴图）
 
-在 `Mods/StardewAIBridge/assets/<外观名>/` 放：
+MOD 不自带贴图，你可以给每个 AI 放自己的小人。在 `Mods/StardewAIBridge/assets/<外观名>/` 放：
 
-- `sprite.png`：行走图，格式和原版村民的 `Characters/xxx.png` 一样（16×32 一格）
-- `portrait.png`：头像，格式和原版 `Portraits/xxx.png` 一样（64×64 一格，可选）
+| 文件 | 格式 |
+|---|---|
+| `sprite.png` | 行走图，和原版村民 `Characters/xxx.png` 一样：每格 16×32 像素，至少 4 行 × 4 列（宽 64、高 128）。第 1 行朝下走、第 2 行朝右、第 3 行朝上、第 4 行朝左，每行 4 帧 |
+| `portrait.png` | 头像（可选），和原版 `Portraits/xxx.png` 一样：每格 64×64，第一格是普通表情 |
 
-然后把 `appearance` 设成 `<外观名>`（只能用英文、数字、下划线、横线）。
+然后把 `appearance` 设成 `<外观名>`（只能用英文、数字、下划线、横线）。不放贴图就借用原版村民的外观（填村民英文名，默认 Abigail）。
+
+最简单的做法：把原版某个村民的贴图解包出来，在上面改。
 
 ## 六、接入接口（给开发者）
 
@@ -156,9 +196,9 @@ tool_timeout_sec = 90
 | `/health` | — | 不需要令牌，检查 MOD 是否在运行 |
 | `/join` | `agent_id, display_name, mode(companion/villager), villager?, appearance?, custom_prompt?` | 加入，返回玩法提示词 `guide` 和角色资料 `character_profile` |
 | `/character` | `name?` | 读角色资料；不传 name 列出所有资料 |
-| `/events` | `agent_id, timeout(≤50)` | 长轮询：玩家说话 `player_message`、新的一天 `day_started`、玩家换地图 `player_moved` |
+| `/events` | `agent_id, timeout(≤50)` | 长轮询：`player_message`（玩家说话）、`observation`（游戏里发生的事）、`agent_message`（别的 AI 说话）、`work_done`、`day_started`、`player_moved`、`note` |
 | `/say` | `agent_id, text` | 说话 |
-| `/act` | `agent_id, action, args` | `follow` `stay` `come_here` `face_player` `emote{name}` `give_item{item,count}` |
+| `/act` | `agent_id, action, args` | `follow` `stay` `come_here` `face_player` `emote{name}` `give_item{item,count}` `go_to{name}` `water` `harvest` `stop_work` |
 | `/state` | `agent_id?` | 日期、时间、天气、玩家状态和背包、附近的人、AI 自己的位置 |
 | `/agents` | — | 已接入的 AI |
 | `/leave` | `agent_id` | 离开 |
@@ -174,3 +214,5 @@ tool_timeout_sec = 90
 - 村民模式下让村民跟着你，会打乱 TA 当天的日程，第二天恢复。
 - 伙伴角色没有原版对话数据：请用 K 和 TA 说话，**不要拿着物品右键送给伙伴**（原版送礼逻辑可能不认识 TA）。
 - 只支持单人游戏 / 房主。
+- AI 浇水、收菜是直接改地块状态，不会播放拿水壶的动画。
+- 钓鱼、下矿、挖矿还不能让 AI 自己做（计划中）。

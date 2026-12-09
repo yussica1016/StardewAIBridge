@@ -20,6 +20,8 @@ namespace StardewAIBridge
         private ModConfig config = null!;
         private AgentManager manager = null!;
         private BuiltinDriver builtin = null!;
+        private ChatBar chatBar = null!;
+        private Observer observer = null!;
         private HttpBridge? bridge;
         private readonly ConcurrentQueue<Action> mainThread = new();
         private readonly CancellationTokenSource shutdown = new();
@@ -35,6 +37,14 @@ namespace StardewAIBridge
 
             manager = new AgentManager(helper, Monitor, () => config);
             builtin = new BuiltinDriver(manager, Monitor, () => config, mainThread);
+            observer = new Observer(manager, helper.Events);
+            chatBar = new ChatBar(text =>
+            {
+                if (manager.PlayerSayToAll(text) == 0)
+                    Game1.addHUDMessage(new HUDMessage("还没有 AI 加入游戏。", HUDMessage.error_type));
+            });
+            helper.Events.Display.RenderedHud += (_, e) => chatBar.Draw(e.SpriteBatch);
+            helper.Events.Input.ButtonPressed += OnButtonPressed;
 
             helper.Events.Content.AssetRequested += (_, e) => manager.OnAssetRequested(e);
             helper.Events.GameLoop.SaveLoaded += (_, _) => builtin.JoinAll();
@@ -174,13 +184,41 @@ namespace StardewAIBridge
                 try { action(); }
                 catch (Exception ex) { Monitor.Log($"处理请求出错：{ex}", LogLevel.Error); }
             }
+            chatBar.Update();
             if (e.IsMultipleOf(20))
                 manager.Tick();
+            if (e.IsOneSecond)
+                observer.Tick();
+        }
+
+        /// <summary>边玩边聊打字时，键盘不控制角色；Esc 收起输入框。</summary>
+        private void OnButtonPressed(object? sender, ButtonPressedEventArgs e)
+        {
+            if (!chatBar.Active)
+                return;
+            if (e.Button == SButton.Escape)
+            {
+                chatBar.Close();
+                Helper.Input.Suppress(e.Button);
+                return;
+            }
+            if (e.Button.TryGetKeyboard(out _))
+                Helper.Input.Suppress(e.Button);
         }
 
         private void OnButtonsChanged(object? sender, ButtonsChangedEventArgs e)
         {
-            if (!Context.IsPlayerFree || !config.OpenChatKey.JustPressed())
+            if (chatBar.Active || !Context.IsPlayerFree)
+                return;
+
+            if (config.ChatBarKey.JustPressed() && manager.All().Count > 0)
+            {
+                Helper.Input.SuppressActiveKeybinds(config.ChatBarKey);
+                chatBar.Open();
+                return;
+            }
+
+            if (!config.OpenChatKey.JustPressed())
                 return;
             AgentSession? s = manager.Nearest();
             if (s == null)

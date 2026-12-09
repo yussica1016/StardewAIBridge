@@ -24,9 +24,9 @@ PLUGIN_NAME = "astrbot_plugin_stardew_bridge"
 
 FORMAT_HINT = (
     "【回复格式】只输出一个 JSON 对象，不要输出其他文字：\n"
-    '{"say": "你在游戏里说出口的话", "emote": "happy|love|sad|angry|question|exclamation|sleep|music|blush|no 或留空", '
-    '"action": "follow|stay|come_here|face_player|none"}\n'
-    "say 口语、简短（一到三句），像真的在旁边一起玩。"
+    '{"say": "你在游戏里说出口的话（不想说可以为空）", "emote": "happy|love|sad|angry|question|exclamation|sleep|music|blush|no 或留空", '
+    '"action": "follow|stay|come_here|face_player|water|harvest|go_to|none", "target": "go_to 时填附近村民的名字"}\n'
+    "say 口语、简短（一到三句），像真的在旁边一起玩、一起聊天。"
 )
 
 
@@ -146,9 +146,7 @@ class StardewBridge(Star):
                 if not r.get("ok"):
                     joined = False  # 游戏重开或被踢出，重新加入
                     continue
-                for evt in r.get("events", []):
-                    if evt.get("type") == "player_message":
-                        await self._on_player_message(evt)
+                await self._handle_events(r.get("events", []))
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # 游戏没开、网络断了
@@ -190,12 +188,39 @@ class StardewBridge(Star):
         n = int(self._cfg("max_context_messages", 30))
         return out[-n:] if n > 0 else []
 
-    async def _on_player_message(self, evt: dict):
+    async def _handle_events(self, events: list):
+        """玩家说的话每句都回；其他事件（看到的事、别的 AI 说话、活干完）一批里只看最新的一件，避免刷屏。"""
+        remote = any(e.get("type") == "note" for e in events)
+        player_msgs = [e for e in events if e.get("type") == "player_message"]
+        for evt in player_msgs:
+            await self._respond(evt, remote=remote)
+        if player_msgs:
+            return
+        others = [e for e in events if e.get("type") in ("observation", "agent_message", "work_done")]
+        if others:
+            await self._respond(others[-1], remote=False)
+
+    @staticmethod
+    def _describe_event(evt: dict) -> str:
+        t = evt.get("type")
+        if t == "agent_message":
+            return f"旁边的 {evt.get('from', '')} 说：「{evt.get('text', '')}」"
+        if t == "work_done":
+            return f"你刚帮忙{evt.get('work', '')}，处理了 {evt.get('count', 0)} 块地，活干完了"
+        return f"你看到：{evt.get('text', '')}"
+
+    async def _respond(self, evt: dict, remote: bool):
+        is_player = evt.get("type") == "player_message"
         try:
             _, persona_prompt, (cid, conv) = await self._persona()
             provider_id = await self.context.get_current_chat_provider_id(self.umo)
             state = await self._call("/state", {"agent_id": self._agent_id()})
-            prompt = f"[星露谷 · {evt.get('date', '')} {evt.get('time', '')} · {evt.get('location', '')}] {evt.get('text', '')}"
+            if is_player:
+                where = "（对方不在你身边，是发消息过来的）" if remote else ""
+                prompt = f"[星露谷 · {evt.get('date', '')} {evt.get('time', '')} · {evt.get('location', '')}]{where} {evt.get('text', '')}"
+            else:
+                prompt = (f"[星露谷 · {evt.get('time', '')}]（{self._describe_event(evt)}。"
+                          "想说就自然地说一句，不想说就让 say 为空。）")
 
             system = (
                 (persona_prompt + "\n\n" if persona_prompt else "")
@@ -215,17 +240,25 @@ class StardewBridge(Star):
             )
             text = (resp.completion_text or "").strip()
             obj = _extract_json(text) or {}
-            say = str(obj.get("say") or text or "……")[:500]
-
-            await self._call("/say", {"agent_id": self._agent_id(), "text": say})
+            if obj:
+                say = str(obj.get("say") or "").strip()[:500]
+            else:
+                say = text[:500]
+            if not say and is_player:
+                say = "……"  # 对方跟它说话，总要有点反应
+            if say:
+                await self._call("/say", {"agent_id": self._agent_id(), "text": say})
             emote = str(obj.get("emote") or "").strip()
             if emote:
                 await self._call("/act", {"agent_id": self._agent_id(), "action": "emote", "args": {"name": emote}})
             action = str(obj.get("action") or "none")
-            if action in ("follow", "stay", "come_here", "face_player"):
+            if action in ("follow", "stay", "come_here", "face_player", "water", "harvest"):
                 await self._call("/act", {"agent_id": self._agent_id(), "action": action, "args": {}})
+            elif action == "go_to" and obj.get("target"):
+                await self._call("/act", {"agent_id": self._agent_id(), "action": "go_to",
+                                          "args": {"name": str(obj.get("target"))}})
 
-            if self.config.get("sync_to_conversation", True):
+            if say and self.config.get("sync_to_conversation", True):
                 await self.context.conversation_manager.add_message_pair(
                     cid,
                     {"role": "user", "content": prompt},
@@ -233,6 +266,8 @@ class StardewBridge(Star):
                 )
         except Exception as e:
             logger.warning(f"[星露谷同行] 回复失败：{e}")
+            if not is_player:
+                return
             try:
                 await self._call("/say", {"agent_id": self._agent_id(), "text": "（我这边好像卡了一下，再说一次？）"})
             except Exception:

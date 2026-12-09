@@ -27,7 +27,9 @@ INSTRUCTIONS = (
     "1. 先 join_game：mode=companion 以你自己的身份作为伙伴出现；mode=villager 成为一个原版村民（villager 填英文名）：住在那里、过那个角色的生活，但你还是你自己。\n"
     "   加入后先完整读一遍返回的 guide（玩法提示词）和 character_profile（角色资料），按它们来演。\n"
     "   没有角色资料时可以用 read_character 看看有哪些，或请玩家写一份。\n"
-    "2. 然后循环：wait_for_player 等玩家说话或游戏事件 → 用 say 回复、用 act 做动作 → 再 wait_for_player。\n"
+    "2. 然后循环：wait_for_player 等事件 → 用 say 说话、用 act 做动作 → 再 wait_for_player。\n"
+    "   player_message 是玩家对你说话，一定要回；observation（游戏里发生的事）、agent_message（别的 AI 说话）、work_done 可以选择不说。\n"
+    "   你是来陪玩家聊天的，不只是跟着走：好好接话，看到有意思的事像朋友一样说一句，但别每件事都评论。\n"
     "   wait_for_player 返回空列表只表示这段时间没事发生，继续等就好。玩家让你停下或说再见时，调用 leave_game 再结束。\n"
     "3. 说话口语、简短，像真的在旁边一起玩；不要声称做了游戏里没发生的动作。"
 )
@@ -51,7 +53,7 @@ TOOLS = [
     },
     {
         "name": "wait_for_player",
-        "description": "等待玩家对你说话或游戏事件（新的一天、玩家换了地图等），最多等 timeout 秒。返回事件列表，空列表表示暂时没事。",
+        "description": "等待事件，最多等 timeout 秒：player_message（玩家说话）、observation（游戏里发生的事）、agent_message（别的 AI 说话）、work_done、day_started、player_moved。空列表表示暂时没事。",
         "inputSchema": {
             "type": "object",
             "properties": {"timeout": {"type": "integer", "minimum": 1, "maximum": 50, "default": 40}},
@@ -70,11 +72,13 @@ TOOLS = [
         "name": "act",
         "description": "做动作。action：follow（跟着玩家）、stay（待在原地）、come_here（走到玩家身边）、face_player（看向玩家）、"
                        "emote（args.name：happy/love/sad/angry/question/exclamation/sleep/music/blush/no）、"
-                       "give_item（args.item 物品 ID 或名字，args.count 数量；要在玩家身边，每天次数有限）。",
+                       "give_item（args.item 物品 ID 或名字，args.count 数量；要在玩家身边，每天次数有限）、"
+                       "go_to（args.name 附近村民的名字，走过去后用 say 打招呼）、water（给这张地图的作物浇水）、harvest（收成熟作物进玩家背包）、stop_work。"
+                       "附近有怪会自动战斗。",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "action": {"type": "string", "enum": ["follow", "stay", "come_here", "face_player", "emote", "give_item"]},
+                "action": {"type": "string", "enum": ["follow", "stay", "come_here", "face_player", "emote", "give_item", "go_to", "water", "harvest", "stop_work"]},
                 "args": {"type": "object"},
             },
             "required": ["action"],

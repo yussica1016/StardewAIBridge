@@ -15,7 +15,7 @@ using StardewValley.Pathfinding;
 namespace StardewAIBridge.Agents
 {
     /// <summary>管理所有接入的 AI。除 FindSession 外，所有方法只在游戏主线程调用。</summary>
-    public sealed class AgentManager
+    public sealed partial class AgentManager
     {
         public const string NpcPrefix = "AIBridge_";
         public const string CustomAssetPrefix = "AIBridgeLook_";
@@ -287,7 +287,8 @@ namespace StardewAIBridge.Agents
                 {
                     ["type"] = "day_started",
                     ["date"] = StateReader.DateZh(),
-                    ["weather"] = StateReader.WeatherZh()
+                    ["weather"] = StateReader.WeatherZh(),
+                    ["festival_today"] = Utility.isFestivalDay(Game1.dayOfMonth, Game1.season)
                 });
             }
         }
@@ -323,7 +324,15 @@ namespace StardewAIBridge.Agents
             foreach (AgentSession s in All())
             {
                 NPC? npc = s.Npc;
-                if (npc == null || !s.Following)
+                if (npc == null)
+                    continue;
+                CombatTick(s);
+                if (s.Work != null)
+                {
+                    WorkTick(s);
+                    continue;
+                }
+                if (!s.Following)
                     continue;
                 if (npc.currentLocation != loc)
                 {
@@ -351,8 +360,17 @@ namespace StardewAIBridge.Agents
             NPC? npc = s.Npc;
             if (npc == null || npc.currentLocation != Game1.player.currentLocation)
                 return;
-            Vector2 target = FreeTileNear(npc.currentLocation, Game1.player.Tile);
-            var controller = new PathFindController(npc, npc.currentLocation, new Point((int)target.X, (int)target.Y), Game1.player.FacingDirection);
+            PathTo(s, Game1.player.Tile, Game1.player.FacingDirection);
+        }
+
+        /// <summary>走到 center 旁边的空地；找不到路就直接站过去，防止卡住。</summary>
+        private void PathTo(AgentSession s, Vector2 center, int facing)
+        {
+            NPC? npc = s.Npc;
+            if (npc?.currentLocation == null)
+                return;
+            Vector2 target = FreeTileNear(npc.currentLocation, center);
+            var controller = new PathFindController(npc, npc.currentLocation, new Point((int)target.X, (int)target.Y), facing);
             if (controller.pathToEndPoint == null)
             {
                 npc.setTileLocation(target);
@@ -409,6 +427,8 @@ namespace StardewAIBridge.Agents
                 menu.AddLine(text, "neutral");
             else
                 Game1.chatBox?.addMessage($"{s.DisplayName}：{text}", new Color(90, 60, 160));
+
+            BroadcastAgentMessage(s, text);
             return Ok(new JObject());
         }
 
@@ -455,8 +475,21 @@ namespace StardewAIBridge.Agents
                 case "give_item":
                     return GiveItem(s, args);
 
+                case "go_to":
+                    return GoToNpc(s, args["name"]?.ToString() ?? "");
+
+                case "water":
+                case "harvest":
+                    return StartWork(s, action!.Trim().ToLowerInvariant());
+
+                case "stop_work":
+                    s.Work = null;
+                    ourControllers.Remove(s.Id);
+                    npc.controller = null;
+                    return Ok(new JObject());
+
                 default:
-                    return Error("未知动作。可用：follow、stay、come_here、face_player、emote、give_item。");
+                    return Error("未知动作。可用：follow、stay、come_here、face_player、emote、give_item、go_to、water、harvest、stop_work。");
             }
         }
 
@@ -522,6 +555,8 @@ namespace StardewAIBridge.Agents
 
         public void PlayerSend(AgentSession s, string text)
         {
+            aiChain = 0;
+            lastPlayerTalkUtc = DateTime.UtcNow;
             s.AddLog(true, text);
             s.Push(new JObject
             {

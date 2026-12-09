@@ -35,6 +35,14 @@ namespace StardewAIBridge.Agents
         public NPC? Npc { get; set; }
 
         public bool Following { get; set; }
+
+        /// <summary>正在做的活（浇水、收菜），null 表示没在干活。只在主线程访问。</summary>
+        public WorkTask? Work { get; set; }
+
+        /// <summary>上次推送「游戏里发生了什么」的时间，用来限制主动说话的频率。</summary>
+        public DateTime LastObservationUtc { get; set; } = DateTime.MinValue;
+
+        public int LastAttackTick { get; set; }
         public int GiftsToday { get; set; }
 
         /// <summary>最后一次来取消息的时间，用来判断外部 AI 是否在线。</summary>
