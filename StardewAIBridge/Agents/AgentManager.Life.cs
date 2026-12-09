@@ -38,7 +38,6 @@ namespace StardewAIBridge.Agents
             bool remote = near.Count == 0;
             var targets = remote ? All() : near;
 
-            Game1.player.showTextAboveHead(text.Length > 60 ? text.Substring(0, 58) + "…" : text);
             Game1.chatBox?.addMessage($"{Game1.player.Name}：{text}", Game1.textColor);
 
             foreach (AgentSession s in targets)
@@ -66,7 +65,8 @@ namespace StardewAIBridge.Agents
             {
                 if (other == speaker || other.Npc?.currentLocation != where)
                     continue;
-                other.AddLog(false, $"（{speaker.DisplayName}说）{text}");
+                // 当成环境里听到的话（user），避免模型学着带「（xx说）」前缀
+                other.AddLog(true, $"（{speaker.DisplayName}说）{text}");
                 var evt = new JObject
                 {
                     ["type"] = "agent_message",

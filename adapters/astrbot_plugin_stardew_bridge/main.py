@@ -183,8 +183,16 @@ class StardewBridge(Star):
             raw = json.loads(conv.history) if isinstance(conv.history, str) else (conv.history or [])
         except ValueError:
             raw = []
-        out = [m for m in raw if isinstance(m, dict) and m.get("role") in ("user", "assistant")
-               and isinstance(m.get("content"), str)]
+        out = []
+        for m in raw:
+            if not isinstance(m, dict) or m.get("role") not in ("user", "assistant"):
+                continue
+            content = m.get("content")
+            if isinstance(content, list):
+                # 新版 AstrBot 的消息段：[{"type": "text", "text": "..."}, ...]
+                content = "".join(p.get("text", "") for p in content if isinstance(p, dict) and p.get("type") == "text")
+            if isinstance(content, str) and content.strip():
+                out.append({"role": m["role"], "content": content})
         n = int(self._cfg("max_context_messages", 30))
         return out[-n:] if n > 0 else []
 
@@ -259,11 +267,15 @@ class StardewBridge(Star):
                                           "args": {"name": str(obj.get("target"))}})
 
             if say and self.config.get("sync_to_conversation", True):
-                await self.context.conversation_manager.add_message_pair(
-                    cid,
-                    {"role": "user", "content": prompt},
-                    {"role": "assistant", "content": say},
-                )
+                # 写回失败不影响游戏里已经说出口的话
+                try:
+                    await self.context.conversation_manager.add_message_pair(
+                        cid,
+                        {"role": "user", "content": prompt},
+                        {"role": "assistant", "content": say},
+                    )
+                except Exception as e:
+                    logger.warning(f"[星露谷同行] 写回聊天记录失败：{e}")
         except Exception as e:
             logger.warning(f"[星露谷同行] 回复失败：{e}")
             if not is_player:

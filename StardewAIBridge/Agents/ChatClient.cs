@@ -29,10 +29,10 @@ namespace StardewAIBridge.Agents
 
             var msgArray = new JArray();
             int promptChars = 0;
-            foreach (var (role, content) in messages)
+            foreach (var (role, msgContent) in messages)
             {
-                msgArray.Add(new JObject { ["role"] = role, ["content"] = content });
-                promptChars += content.Length;
+                msgArray.Add(new JObject { ["role"] = role, ["content"] = msgContent });
+                promptChars += msgContent.Length;
             }
 
             var body = new JObject

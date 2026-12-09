@@ -136,8 +136,7 @@ namespace StardewAIBridge.UI
             // 打开窗口的那个按键可能被当成文字输进来，前两帧清掉
             if (ticks <= 2)
                 textBox.Text = "";
-            if (!inputLocked)
-                textBox.Update();
+            // 不要每帧调 textBox.Update()：它会在鼠标不在输入框上时取消选中、清掉键盘焦点
         }
 
         public override void receiveLeftClick(int x, int y, bool playSound = true)
