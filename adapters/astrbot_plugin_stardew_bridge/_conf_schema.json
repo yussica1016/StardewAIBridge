@@ -30,6 +30,18 @@
     "hint": "companion 模式：借用原版村民外观（英文名），或 MOD 的 assets 文件夹里自定义外观的名字",
     "default": "Abigail"
   },
+  "custom_prompt": {
+    "type": "string",
+    "description": "自定义玩法提示词",
+    "hint": "自己写在星露谷里怎么玩、怎么演。留空就用 MOD 的 prompts 文件夹里的模板。可用占位符 {name} {villager}",
+    "default": ""
+  },
+  "read_profile": {
+    "type": "bool",
+    "description": "加入前先读角色资料",
+    "hint": "读 MOD 的 characters 文件夹里的角色资料（村民模式读村民英文名.md，伙伴模式读 agent_id.md）",
+    "default": true
+  },
   "display_name": {
     "type": "string",
     "description": "游戏里的名字",

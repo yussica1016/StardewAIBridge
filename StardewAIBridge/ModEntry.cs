@@ -151,6 +151,9 @@ namespace StardewAIBridge
                     return new JObject { ["ok"] = true, ["events"] = events };
                 }
 
+                case "/character":
+                    return await OnMain(() => manager.Character(body["name"]?.ToString() ?? "")).ConfigureAwait(false);
+
                 case "/say":
                     return await OnMain(() => manager.Say(id, body["text"]?.ToString() ?? "")).ConfigureAwait(false);
 

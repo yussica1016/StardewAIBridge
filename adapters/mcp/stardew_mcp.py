@@ -6,6 +6,7 @@
   STARDEW_BRIDGE_URL    接入地址，默认 http://127.0.0.1:8765
   STARDEW_BRIDGE_TOKEN  接入令牌（游戏里 SMAPI 窗口输入 aibridge_info 查看）
   STARDEW_AGENT_ID      可选，默认的 agent_id
+  STARDEW_PROMPT_FILE   可选，你自己写的玩法提示词文件路径；join_game 没传 custom_prompt 时自动带上
 
 作者：叶枔枖 · 保留所有权利，见仓库 LICENSE。
 """
@@ -24,6 +25,8 @@ state = {"agent_id": os.environ.get("STARDEW_AGENT_ID", "")}
 INSTRUCTIONS = (
     "这些工具让你进入玩家正在玩的星露谷物语，和 TA 一起玩。\n"
     "1. 先 join_game：mode=companion 以你自己的身份作为伙伴出现；mode=villager 成为一个原版村民（villager 填英文名）：住在那里、过那个角色的生活，但你还是你自己。\n"
+    "   加入后先完整读一遍返回的 guide（玩法提示词）和 character_profile（角色资料），按它们来演。\n"
+    "   没有角色资料时可以用 read_character 看看有哪些，或请玩家写一份。\n"
     "2. 然后循环：wait_for_player 等玩家说话或游戏事件 → 用 say 回复、用 act 做动作 → 再 wait_for_player。\n"
     "   wait_for_player 返回空列表只表示这段时间没事发生，继续等就好。玩家让你停下或说再见时，调用 leave_game 再结束。\n"
     "3. 说话口语、简短，像真的在旁边一起玩；不要声称做了游戏里没发生的动作。"
@@ -41,6 +44,7 @@ TOOLS = [
                 "mode": {"type": "string", "enum": ["companion", "villager"]},
                 "villager": {"type": "string", "description": "villager 模式成为的村民英文名"},
                 "appearance": {"type": "string", "description": "companion 模式的外观，默认 Abigail"},
+                "custom_prompt": {"type": "string", "description": "可选：玩家自己写的玩法提示词，会替换默认模板"},
             },
             "required": ["agent_id", "display_name", "mode"],
         },
@@ -74,6 +78,14 @@ TOOLS = [
                 "args": {"type": "object"},
             },
             "required": ["action"],
+        },
+    },
+    {
+        "name": "read_character",
+        "description": "读角色资料（MOD 的 characters 文件夹里玩家写的 .md）。name 填村民英文名或 agent_id；不填则列出所有可用的资料。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"name": {"type": "string"}},
         },
     },
     {
@@ -117,10 +129,20 @@ def run_tool(name, args):
     if not TOKEN:
         return {"ok": False, "error": "没有设置 STARDEW_BRIDGE_TOKEN。"}
     if name == "join_game":
+        args = dict(args)
+        prompt_file = os.environ.get("STARDEW_PROMPT_FILE", "")
+        if not args.get("custom_prompt") and prompt_file:
+            try:
+                with open(prompt_file, encoding="utf-8") as f:
+                    args["custom_prompt"] = f.read()
+            except OSError as e:
+                return {"ok": False, "error": f"读不到 STARDEW_PROMPT_FILE：{e}"}
         r = call_bridge("/join", args)
         if r.get("ok"):
             state["agent_id"] = args.get("agent_id", "")
         return r
+    if name == "read_character":
+        return call_bridge("/character", {"name": args.get("name", "")})
     agent_id = state["agent_id"]
     if not agent_id and name != "get_state":
         return {"ok": False, "error": "还没加入游戏，先调用 join_game。"}

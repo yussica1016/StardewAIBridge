@@ -50,7 +50,25 @@
 - 你睡觉时伙伴会暂时离开地图（防止写进存档），第二天早上回到你身边。
 - SMAPI 命令：`aibridge_list` 查看谁在线，`aibridge_kick <agent_id>` 让某个 AI 离开。
 
-## 三、接入方式
+## 三、提示词和角色资料（自己写）
+
+AI 不知道怎么演，就是因为没有提示词。这里的提示词**全部由你自己写**，都是 MOD 文件夹里的普通文本文件，改完让 AI 重新加入就生效：
+
+| 文件 | 作用 |
+|---|---|
+| `prompts/companion.md` | 伙伴模式「在星露谷里怎么玩」 |
+| `prompts/villager.md` | 村民模式「在星露谷里怎么玩」 |
+| `prompts/<任意名>.md` | 内置 AI 的人格提示词（配置里 `PromptFile` 填文件名） |
+| `characters/<名字>.md` | **角色资料**：AI 加入游戏时先完整读一遍再开始演 |
+
+- 村民模式读 `characters/<村民英文名>.md`（例如 `Shane.md`），伙伴模式读 `characters/<agent_id>.md`。
+- `characters/_模板.md` 是空白模板（性格、经历、人际关系、喜好、说话方式、原版剧情、雷区），复制一份改名就能写。
+- 自带一份示例 `characters/Shane.md`。
+- 提示词里可以用 `{name}`、`{villager}`、`{agent_id}`；`<!-- -->` 里的注释不会发给 AI。
+- 每种接入方式也可以**直接传自己的提示词**，替换模板：AstrBot 插件配置 `custom_prompt`，Claude Code / Codex 用环境变量 `STARDEW_PROMPT_FILE` 或 `join_game` 的 `custom_prompt` 参数。
+- 能做哪些动作的说明会自动附在提示词后面，不用自己写。
+
+## 四、接入方式
 
 ### 1. 内置 API（DeepSeek、GPT 等）
 
@@ -67,19 +85,21 @@
   "BaseUrl": "https://api.deepseek.com/v1",
   "ApiKey": "sk-...",
   "Model": "deepseek-chat",
-  "Persona": "你是……（写这个 AI 的人格；villager 模式可留空，直接用村民原版性格）",
+  "Persona": "你是……（写这个 AI 的人格；村民模式可留空，改用角色资料）",
+  "PromptFile": "",
   "DailyTokenBudget": 60000
 }
 ```
 
-读档后它会自动加入。任何兼容 OpenAI `/chat/completions` 的接口都可以。
+人格很长的话写进 `prompts/<文件名>.md`，`PromptFile` 填文件名。读档后它会自动加入。任何兼容 OpenAI `/chat/completions` 的接口都可以。
 
 ### 2. AstrBot 插件
 
 1. 把 `adapters/astrbot_plugin_stardew_bridge` 放进 AstrBot 的 `data/plugins/`，重启或在面板里重载。
 2. 插件配置：填 `bridge_url`、`bridge_token`，选身份（伙伴或村民）。
-3. 在**和机器人的私聊**里发 `/星露谷 绑定`。之后它在游戏里用的就是你们私聊的人格、模型和聊天记录。
-4. 进入存档后发 `/星露谷 加入`；`/星露谷 离开` 退出；`/星露谷 状态` 查看。
+3. 想自己定义怎么演：填 `custom_prompt`；`read_profile` 开着时会先读角色资料。
+4. 在**和机器人的私聊**里发 `/星露谷 绑定`。之后它在游戏里用的就是你们私聊的人格、模型和聊天记录。
+5. 进入存档后发 `/星露谷 加入`；`/星露谷 离开` 退出；`/星露谷 状态` 查看。
 
 两种身份都是你自己的 AI 在玩：伙伴模式以它自己的样子出现；村民模式它成为那个村民，但人格、记忆、和你的关系都还是它自己的。
 
@@ -97,6 +117,8 @@ claude mcp add stardew \
   -e STARDEW_BRIDGE_TOKEN=<接入令牌> \
   -- python /完整路径/adapters/mcp/stardew_mcp.py
 ```
+
+想用自己写的提示词，再加 `-e STARDEW_PROMPT_FILE=/完整路径/我的提示词.md`。
 
 然后对 Claude 说：「进星露谷陪我玩，用 companion 身份，一直等我说话，我说再见再退出。」
 
@@ -116,7 +138,7 @@ tool_timeout_sec = 90
 
 > Claude Code 和 Codex 是「你让它玩它才玩」：它会循环调用 `wait_for_player` 等你说话，会话结束它就离开。
 
-## 四、自定义伙伴外观
+## 五、自定义伙伴外观
 
 在 `Mods/StardewAIBridge/assets/<外观名>/` 放：
 
@@ -125,14 +147,15 @@ tool_timeout_sec = 90
 
 然后把 `appearance` 设成 `<外观名>`（只能用英文、数字、下划线、横线）。
 
-## 五、接入接口（给开发者）
+## 六、接入接口（给开发者）
 
 所有请求都是 `POST` + JSON，请求头带 `Authorization: Bearer <令牌>`。
 
 | 接口 | 请求体 | 说明 |
 |---|---|---|
 | `/health` | — | 不需要令牌，检查 MOD 是否在运行 |
-| `/join` | `agent_id, display_name, mode(companion/villager), villager?, appearance?` | 加入，返回玩法说明 `guide` |
+| `/join` | `agent_id, display_name, mode(companion/villager), villager?, appearance?, custom_prompt?` | 加入，返回玩法提示词 `guide` 和角色资料 `character_profile` |
+| `/character` | `name?` | 读角色资料；不传 name 列出所有资料 |
 | `/events` | `agent_id, timeout(≤50)` | 长轮询：玩家说话 `player_message`、新的一天 `day_started`、玩家换地图 `player_moved` |
 | `/say` | `agent_id, text` | 说话 |
 | `/act` | `agent_id, action, args` | `follow` `stay` `come_here` `face_player` `emote{name}` `give_item{item,count}` |
@@ -140,7 +163,7 @@ tool_timeout_sec = 90
 | `/agents` | — | 已接入的 AI |
 | `/leave` | `agent_id` | 离开 |
 
-## 六、安全
+## 七、安全
 
 - 默认只监听本机；令牌校验用固定时间比较。
 - AI 只能做上表里的动作，不能改存档、不能拿走玩家的东西；送礼有每日次数和数量上限。

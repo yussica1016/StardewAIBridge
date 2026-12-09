@@ -44,6 +44,8 @@ namespace StardewAIBridge.Agents
         private readonly Dictionary<string, AgentSession> sessions = new();
         private readonly Dictionary<string, PathFindController> ourControllers = new();
 
+        public PromptLibrary Prompts { get; }
+
         /// <summary>内置 AI 收到玩家消息时调用。</summary>
         public Action<AgentSession, string>? OnBuiltinMessage { get; set; }
 
@@ -52,6 +54,7 @@ namespace StardewAIBridge.Agents
             this.helper = helper;
             this.monitor = monitor;
             this.config = config;
+            Prompts = new PromptLibrary(helper.DirectoryPath);
         }
 
         // ───────────── 查询（任意线程） ─────────────
@@ -70,16 +73,34 @@ namespace StardewAIBridge.Agents
 
         // ───────────── 加入与离开 ─────────────
 
-        public static string Guide(AgentSession s)
+        public string Guide(AgentSession s) => Prompts.Guide(s);
+
+        /// <summary>加入成功时返回给 AI 的内容：玩法提示词 + 角色资料。AI 应该先读完再开始演。</summary>
+        private JObject JoinInfo(AgentSession s, bool rejoined)
         {
-            string who = s.Mode == AgentSession.ModeVillager
-                ? $"你在游戏里成为了村民 {s.Villager}：住在 {s.Villager} 的家，过 {s.Villager} 的生活，镇上的人都把你当成 {s.Villager}，原版剧情照常进行，你不能改变它。如果你有自己的人格设定和记忆，就以你自己的人格和记忆为准；没有的话，就用 {s.Villager} 原版的性格、经历和说话习惯。"
-                : $"你以「{s.DisplayName}」的身份作为玩家的伙伴出现在星露谷里。";
-            return who + "\n" +
-                   "玩法：不断调用 wait_for_player（或 /events）等玩家说话和游戏事件，收到后用 say 回复，需要时用 act 做动作。\n" +
-                   "动作：follow（跟着玩家）、stay（待在原地）、come_here（走到玩家身边）、face_player（看向玩家）、" +
-                   "emote（happy/love/sad/angry/question/exclamation/sleep/music/blush/no）、give_item（送玩家物品，每天次数有限）。\n" +
-                   "说话口语、简短（一到三句），像真的在旁边一起玩。不要声称做了游戏里没有发生的动作。不写色情内容。";
+            string? profile = Prompts.ProfileFor(s);
+            return Ok(new JObject
+            {
+                ["agent_id"] = s.Id,
+                ["display_name"] = s.DisplayName,
+                ["rejoined"] = rejoined,
+                ["guide"] = Guide(s),
+                ["character_profile"] = profile,
+                ["character_profile_hint"] = profile == null
+                    ? $"没有找到角色资料 characters/{(s.Mode == AgentSession.ModeVillager ? s.Villager : s.Id)}.md。可以请玩家写一份，或用 read_character 看看有哪些。"
+                    : "开始之前请先完整读一遍角色资料，按资料来演。",
+                ["characters_available"] = new JArray(Prompts.ListCharacters())
+            });
+        }
+
+        public JObject Character(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+                return Ok(new JObject { ["characters_available"] = new JArray(Prompts.ListCharacters()) });
+            string? text = Prompts.ReadCharacter(name);
+            return text == null
+                ? Error($"没有 characters/{name}.md。", 404)
+                : Ok(new JObject { ["name"] = name, ["profile"] = text });
         }
 
         public JObject Join(JObject body)
@@ -102,15 +123,21 @@ namespace StardewAIBridge.Agents
             string villager = (body["villager"]?.ToString() ?? "").Trim();
             string appearance = (body["appearance"]?.ToString() ?? "Abigail").Trim();
             bool builtin = body["_builtin"]?.Type == JTokenType.Boolean && body["_builtin"]!.Value<bool>();
+            string? customPrompt = body["custom_prompt"]?.ToString()?.Trim();
+            if (customPrompt != null && customPrompt.Length > 20000)
+                customPrompt = customPrompt.Substring(0, 20000);
 
             AgentSession? existing = FindSession(id);
             if (existing != null)
             {
-                bool same = existing.Mode == mode && (mode != AgentSession.ModeVillager || existing.Villager.Equals(villager, StringComparison.OrdinalIgnoreCase));
+                string? newPrompt = string.IsNullOrWhiteSpace(customPrompt) ? null : customPrompt;
+                bool same = existing.Mode == mode
+                            && (mode != AgentSession.ModeVillager || existing.Villager.Equals(villager, StringComparison.OrdinalIgnoreCase))
+                            && existing.CustomPrompt == newPrompt;
                 if (same)
                 {
                     existing.LastSeenUtc = DateTime.UtcNow;
-                    return Ok(new JObject { ["agent_id"] = id, ["rejoined"] = true, ["guide"] = Guide(existing) });
+                    return JoinInfo(existing, rejoined: true);
                 }
                 Leave(id);
             }
@@ -122,6 +149,7 @@ namespace StardewAIBridge.Agents
                 Mode = mode,
                 Villager = villager,
                 Appearance = appearance,
+                CustomPrompt = string.IsNullOrWhiteSpace(customPrompt) ? null : customPrompt,
                 IsBuiltin = builtin
             };
 
@@ -147,7 +175,7 @@ namespace StardewAIBridge.Agents
 
             Announce($"{session.DisplayName} 加入了游戏" + (mode == AgentSession.ModeVillager ? $"（成为 {villager}）" : "") + "。");
             monitor.Log($"AI 加入：{id}（{mode}）", LogLevel.Info);
-            return Ok(new JObject { ["agent_id"] = id, ["display_name"] = session.DisplayName, ["guide"] = Guide(session) });
+            return JoinInfo(session, rejoined: false);
         }
 
         public JObject Leave(string id)

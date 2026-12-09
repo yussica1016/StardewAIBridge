@@ -25,6 +25,9 @@ namespace StardewAIBridge.Agents
         /// <summary>companion 模式下的外观。</summary>
         public string Appearance { get; init; } = "Abigail";
 
+        /// <summary>加入时传入的自定义玩法提示词；为空则用 prompts/ 下的模板。</summary>
+        public string? CustomPrompt { get; init; }
+
         /// <summary>由 MOD 内置 API 驱动（不需要外部程序）。</summary>
         public bool IsBuiltin { get; init; }
 

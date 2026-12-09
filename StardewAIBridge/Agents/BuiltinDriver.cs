@@ -78,12 +78,17 @@ namespace StardewAIBridge.Agents
             if (!busy.Add(s.Id))
                 return;
 
+            string? persona = string.IsNullOrWhiteSpace(a.PromptFile)
+                ? a.Persona
+                : manager.Prompts.ReadPrompt(a.PromptFile) ?? a.Persona;
+            string? profile = manager.Prompts.ProfileFor(s);
+
             var messages = new List<(string, string)>
             {
                 ("system",
-                    (s.Mode == AgentSession.ModeVillager
-                        ? AgentManager.Guide(s) + (string.IsNullOrWhiteSpace(a.Persona) ? "" : "\n补充设定：" + a.Persona)
-                        : a.Persona + "\n\n" + AgentManager.Guide(s)) + "\n\n" +
+                    (string.IsNullOrWhiteSpace(persona) ? "" : "【你的人格】\n" + persona + "\n\n") +
+                    "【玩法】\n" + manager.Guide(s) + "\n\n" +
+                    (profile == null ? "" : "【角色资料】\n" + profile + "\n\n") +
                     "【此刻】" + StateReader.Describe(s) + "\n\n" +
                     "【回复格式】只输出一个 JSON 对象：{\"say\": \"你说的话\", \"emote\": \"happy|love|sad|angry|question|exclamation|sleep|music|blush|no 或留空\", \"action\": \"follow|stay|come_here|none\"}")
             };

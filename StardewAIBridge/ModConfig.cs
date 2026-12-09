@@ -60,8 +60,11 @@ namespace StardewAIBridge
         public string ApiKey { get; set; } = "";
         public string Model { get; set; } = "deepseek-chat";
 
-        /// <summary>这个 AI 的人格设定。villager 模式下可留空（直接用村民原版性格），填了就作为补充设定。</summary>
+        /// <summary>这个 AI 的人格提示词（直接写在这里）。villager 模式可留空，改用 characters/ 里的角色资料。</summary>
         public string Persona { get; set; } = "你是一个温柔、有点话痨的朋友，喜欢种地和钓鱼。";
+
+        /// <summary>人格提示词太长时，写进 prompts/&lt;文件名&gt;.md，这里填文件名；填了就优先用文件。</summary>
+        public string PromptFile { get; set; } = "";
 
         public double Temperature { get; set; } = 0.8;
         public int MaxReplyTokens { get; set; } = 400;

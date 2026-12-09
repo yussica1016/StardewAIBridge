@@ -58,6 +58,8 @@ class StardewBridge(Star):
         self.task: asyncio.Task | None = None
         self.session: aiohttp.ClientSession | None = None
         self.status = "未加入"
+        self.guide = ""
+        self.profile = ""
         if self.umo and self.config.get("auto_join", False):
             self.task = asyncio.create_task(self._run())
 
@@ -108,13 +110,19 @@ class StardewBridge(Star):
             name = str(self._cfg("villager", ""))
         else:
             name = str(self._cfg("display_name", "")) or await self._persona_name()
-        return await self._call("/join", {
+        r = await self._call("/join", {
             "agent_id": self._agent_id(),
             "display_name": name[:20],
             "mode": self._cfg("mode", "companion"),
             "villager": self._cfg("villager", ""),
             "appearance": self._cfg("appearance", "Abigail"),
+            "custom_prompt": str(self._cfg("custom_prompt", "")),
         })
+        if r.get("ok"):
+            # 玩法提示词（自定义的或 MOD 的模板）和角色资料，之后每次回复都带上
+            self.guide = str(r.get("guide") or "")
+            self.profile = str(r.get("character_profile") or "") if self.config.get("read_profile", True) else ""
+        return r
 
     async def _run(self):
         """后台循环：加入游戏，然后一直等玩家说话。断线会自动重连。"""
@@ -189,22 +197,13 @@ class StardewBridge(Star):
             state = await self._call("/state", {"agent_id": self._agent_id()})
             prompt = f"[星露谷 · {evt.get('date', '')} {evt.get('time', '')} · {evt.get('location', '')}] {evt.get('text', '')}"
 
-            if self._is_villager():
-                villager = str(self._cfg("villager", ""))
-                identity = (
-                    f"你在游戏里成为了村民 {villager}：住在 {villager} 的家，过 {villager} 的生活，"
-                    f"镇上的人都把你当成 {villager}，原版剧情照常进行。"
-                    "但你的人格、记忆、和对方的关系都是你自己的。"
-                )
-            else:
-                identity = "你以自己的样子作为伙伴出现在游戏里。"
-
             system = (
                 (persona_prompt + "\n\n" if persona_prompt else "")
-                + "【现在】你正和对方一起玩星露谷物语。" + identity
-                + "这段对话里之前的内容是你们平时的聊天，你都记得。\n"
+                + "【现在】你正和对方一起玩星露谷物语。这段对话里之前的内容是你们平时的聊天，你都记得。\n\n"
+                + "【玩法】\n" + self.guide + "\n\n"
+                + ("【角色资料】\n" + self.profile + "\n\n" if self.profile else "")
                 + "【游戏现状】" + json.dumps(state, ensure_ascii=False) + "\n\n"
-                + "不要声称做了游戏里没发生的动作。\n" + FORMAT_HINT
+                + FORMAT_HINT
             )
             contexts = self._history(conv)
 
