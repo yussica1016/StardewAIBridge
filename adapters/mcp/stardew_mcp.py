@@ -27,7 +27,7 @@ INSTRUCTIONS = (
     "1. 先 join_game：mode=companion 以你自己的身份作为伙伴出现；mode=villager 成为一个原版村民（villager 填英文名）：住在那里、过那个角色的生活，但你还是你自己。\n"
     "   加入后先完整读一遍返回的 guide（玩法提示词）和 character_profile（角色资料），按它们来演。\n"
     "   没有角色资料时可以用 read_character 看看有哪些，或请玩家写一份。\n"
-    "2. 然后循环：wait_for_player 等事件 → 用 say 说话、用 act 做动作 → 再 wait_for_player。\n"
+    "2. 然后循环：wait_for_player 等事件，然后用 say 说话、用 act 做动作，然后再 wait_for_player。\n"
     "   player_message 是玩家对你说话，一定要回；observation（游戏里发生的事）、agent_message（别的 AI 说话）、work_done 可以选择不说。\n"
     "   你是来陪玩家聊天的，不只是跟着走：好好接话，看到有意思的事像朋友一样说一句，但别每件事都评论。\n"
     "   wait_for_player 返回空列表只表示这段时间没事发生，继续等就好。玩家让你停下或说再见时，调用 leave_game 再结束。\n"

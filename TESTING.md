@@ -86,4 +86,4 @@ dotnet build
 
 ## 测试结果怎么反馈
 
-每一项记「✓ / ✗ + 现象」，✗ 的附上 SMAPI 窗口的报错（`Mods` 旁边的 `ErrorLogs\SMAPI-latest.txt`）。
+每一项记「通过 / 未通过 + 现象」，未通过的附上 SMAPI 窗口的报错（`Mods` 旁边的 `ErrorLogs\SMAPI-latest.txt`）。

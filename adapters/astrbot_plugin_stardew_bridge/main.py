@@ -314,7 +314,7 @@ class StardewBridge(Star):
                 return
             self.umo = event.unified_msg_origin
             self._save_binding(self.umo)
-            yield event.plain_result("绑定好了 ✓ 进入星露谷后发「/星露谷 加入」。")
+            yield event.plain_result("绑定好了。进入星露谷后发「/星露谷 加入」。")
             return
 
         if action == "加入":
