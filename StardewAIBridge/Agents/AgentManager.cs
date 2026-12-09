@@ -116,7 +116,9 @@ namespace StardewAIBridge.Agents
             if (mode != AgentSession.ModeCompanion && mode != AgentSession.ModeVillager)
                 return Error("mode 只能是 companion 或 villager。");
 
-            string displayName = (body["display_name"]?.ToString() ?? id).Trim();
+            string displayName = TextSafety.Clean(body["display_name"]?.ToString() ?? id);
+            if (displayName.Length == 0)
+                displayName = id;
             if (displayName.Length == 0 || displayName.Length > 20)
                 return Error("display_name 需要 1~20 个字。");
 
@@ -419,9 +421,9 @@ namespace StardewAIBridge.Agents
             AgentSession? s = FindSession(id);
             if (s == null)
                 return Error("还没加入游戏，先调用 join。", 404);
-            text = (text ?? "").Trim();
+            text = TextSafety.Clean(text);
             if (text.Length == 0)
-                return Error("text 不能为空。");
+                return Error("text 不能为空（emoji 会被去掉，游戏字体显示不出来）。");
             if (text.Length > 500)
                 text = text.Substring(0, 500);
 

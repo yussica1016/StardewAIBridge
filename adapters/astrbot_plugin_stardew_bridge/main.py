@@ -26,7 +26,7 @@ FORMAT_HINT = (
     "【回复格式】只输出一个 JSON 对象，不要输出其他文字：\n"
     '{"say": "你在游戏里说出口的话（不想说可以为空）", "emote": "happy|love|sad|angry|question|exclamation|sleep|music|blush|no 或留空", '
     '"action": "follow|stay|come_here|face_player|water|harvest|go_to|none", "target": "go_to 时填附近村民的名字"}\n'
-    "say 口语、简短（一到三句），像真的在旁边一起玩、一起聊天。"
+    "say 口语、简短（一到三句），像真的在旁边一起玩、一起聊天。不要用 emoji（游戏里显示不出来）。"
 )
 
 

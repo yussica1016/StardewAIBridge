@@ -30,7 +30,7 @@ namespace StardewAIBridge.Agents
             "动作：follow（跟着玩家）、stay（待在原地）、come_here（走到玩家身边）、face_player（看向玩家）、" +
             "emote（happy/love/sad/angry/question/exclamation/sleep/music/blush/no）、give_item（送玩家物品，每天次数有限）、" +
             "go_to（走到附近某个村民身边，args.name；到了用 say 打招呼）、water（给这张地图上的作物浇水）、harvest（收成熟的作物，进玩家背包）、stop_work。\n" +
-            "附近有怪时你会自动战斗，不用自己操作。不要声称做了游戏里没有发生的动作。不写色情内容。";
+            "附近有怪时你会自动战斗，不用自己操作。不要声称做了游戏里没有发生的动作。不写色情内容。不要用 emoji（游戏字体显示不出来，会被去掉）。";
 
         private const string FallbackCompanion =
             "你以「{name}」的身份作为玩家的伙伴出现在星露谷里，和玩家一起种地、钓鱼、逛镇子。\n" +
